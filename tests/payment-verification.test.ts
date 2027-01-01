@@ -1,5 +1,5 @@
 import {afterEach,describe,expect,it,vi} from "vitest";
-import {classifyIntent,inspectPayment,intentId,validPublishableKey} from "../src/server/booking/payment-verification";
+import {classifyIntent,inspectPayment,intentId,validPublishableKey,sandboxPublishableKey} from "../src/server/booking/payment-verification";
 const price={amount:123.45,currency:"USD"};
 const raw={object:"payment_intent",id:"pi_example",amount:12345,currency:"usd",livemode:false,status:"requires_capture"};
 afterEach(()=>vi.unstubAllGlobals());
@@ -28,4 +28,12 @@ describe("authoritative payment intent reads",()=>{
   expect(await inspectPayment("pi_example_secret_value","pk_live_examplekey",price,true)).toBe("unavailable");expect(mock).not.toHaveBeenCalled();
   expect(await inspectPayment("pi_example_secret_value","pk_test_examplekey",price,true)).toBe("unavailable");expect(mock).toHaveBeenCalledTimes(1);
  });
+ it("resolves the provider sandbox public key without transmitting credentials",async()=>{
+  const mock=vi.fn().mockResolvedValue(Response.json({publicKey:"pk_test_examplekey"}));vi.stubGlobal("fetch",mock);
+  expect(await sandboxPublishableKey()).toBe("pk_test_examplekey");
+  expect(mock).toHaveBeenCalledWith("https://payment-wrapper.liteapi.travel/config",expect.objectContaining({method:"POST",body:JSON.stringify({publicKey:"sandbox"}),cache:"no-store",redirect:"error"}));
+  mock.mockResolvedValueOnce(Response.json({publicKey:"pk_live_examplekey"}));expect(await sandboxPublishableKey()).toBeUndefined();
+  mock.mockResolvedValueOnce(new Response("",{status:403}));expect(await sandboxPublishableKey()).toBeUndefined();
+ });
+
 });

@@ -3,7 +3,7 @@ import {verifiedFlightDetails} from "../providers/nuitee/flight-model";
 import {itineraryKey,fareSignature} from "@/shared/flight";
 import {hotelOccupancies} from "@/shared/hotel";
 import {hotelDetails,hotelRoomRates,hotelHeadline} from "../providers/nuitee/hotel-model";
-import {inspectPayment,validPublishableKey,intentId,type PaymentCheck} from "./payment-verification";
+import {inspectPayment,validPublishableKey,intentId,sandboxPublishableKey,type PaymentCheck} from "./payment-verification";
 import {flightChanges,type StoredBookingSummary} from "./provider-update-model";
 import {verifiedTransfer} from "./cancellation-model";
 import {readFlightFinancials} from "./refund-financials";
@@ -191,6 +191,9 @@ async function readPayment(b:Row):Promise<PaymentCheck>{
    const r=data(await provider((hotel?"/prebooks/":"/flights/prebooks/")+encodeURIComponent(b.prebookId),undefined,{bookingHost:hotel}));
    if(r?.prebookId!==b.prebookId||r.transactionId!==b.transactionId||r.secretKey!==secret)return "unavailable";
    key=r.publishableKey;
+   // Observed in Sandbox: the matching hotel prebook omits the public key.
+   // The existing configured key remains preferred and live behavior is unchanged.
+   if(c.sandbox&&hotel&&!validPublishableKey(key,true))key=await sandboxPublishableKey();
   }
   if(!validPublishableKey(key,c.sandbox))return "unavailable";
   return inspectPayment(secret,key,{amount:Number(b.price),currency:b.currency},c.sandbox);

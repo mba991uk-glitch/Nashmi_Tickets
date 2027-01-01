@@ -1,3 +1,4 @@
+import {isIP} from "node:net";
 import {travelDocument,documentResponse} from "@/server/documents/service";
 import {customerServiceDetails,createServiceRequest,createServiceRequestSchema} from "@/server/booking/service-requests";
 import {hotelInvoice} from "@/server/booking/hotel-invoice";
@@ -31,19 +32,32 @@ function parse<T>(schema:z.ZodType<T>,raw:unknown){const result=schema.safeParse
 async function dispatch(req:Request,context:{params:Promise<{path:string[]}>}){
  try{
   const path=(await context.params).path.join("/");const m=req.method;
-  const ip=req.headers.get("cf-connecting-ip");
+  const address=req.headers.get("cf-connecting-ip");
+  const ip=address&&isIP(address)?address:null;
   if(path==="nuitee-webhook"&&m==="POST")return ok(await cancellationWebhook(req));
   if(m==="POST")checkOrigin(req);
   if(path==="access"&&m==="POST"){const body=parse(z.object({code:z.string().min(1).max(200)}),await input(req));await limit("access:"+(ip??"local"),10,300);await limit("access:global",60,300);await authorizePreview(body.code);return ok({ok:true})}
   if(!await previewAuthorized())throw new AppError("ACCESS_DENIED",403);
   const owner=await session();const customer=await customerIdentity(owner);
-  // A caller can discard the cookie, and the address header can be missing or rewritten,
-  // so per-caller budgets are never the only defence: every cost-bearing operation also
-  // carries a deployment-wide ceiling that no key rotation can escape.
-  const caller=ip??owner;
-  const budget=async(name:string,perCaller:number,total:number,seconds:number)=>{await limit(name+":"+caller,perCaller,seconds);await limit(name+":global",total,seconds)};
-  await budget("api",100,3000,60);
-  if(ip){await limit("public-ip:"+ip,180,60);if(path==="search")await limit("public-search-ip:"+ip,24,60);if(path==="otp")await limit("public-otp-ip:"+ip,8,300)}
+  // Keep the paid-operation ceilings, but don't let anonymous browsing exhaust
+  // the quota used to finish an existing reservation or access customer/admin data.
+  const caller=customer?"customer:"+customer.emailHash:ip??"unknown";
+  const publicDiscovery=["public-settings","status","rates","airports","countries","cities","search","verify","checkout"].includes(path);
+  const authRoute=path.startsWith("account/")||path==="otp"||path==="otp-verify";
+  const budget=async(name:string,perCaller:number,total:number,seconds:number,reserve=false)=>{
+   await limit(name+":"+caller,perCaller,seconds);
+   // Reserve one fifth of the unchanged provider ceiling for verified customers.
+   if(reserve&&!customer)await limit(name+":guest",Math.floor(total*0.8),seconds);
+   await limit(name+":global",total,seconds);
+  };
+  if(publicDiscovery){
+   await budget("api",100,3000,60,true);
+   if(ip&&!customer){await limit("public-ip:"+ip,180,60);if(path==="search")await limit("public-search-ip:"+ip,24,60)}
+  }else{
+   // Protected booking routes still enforce ownership below. Separate budgets
+   // keep a search flood from blocking payment, finalization or sign-in.
+   await limit((path.startsWith("admin/")?"api-admin:":authRoute?"api-auth:":"api-protected:")+caller,100,60);
+  }
   async function scope(bookingId:string,legacy=false){
    if(customer?.mode==="account")return customer.emailHash;
    if(await activeBookingAllowed(owner,bookingId))return undefined;
@@ -52,7 +66,7 @@ async function dispatch(req:Request,context:{params:Promise<{path:string[]}>}){
    throw new AppError("AUTH_REQUIRED",401)
   }
   const email=z.string().trim().max(254).email().transform(s=>s.toLowerCase()),password=z.string().min(1).max(512),language=z.enum(["ar","en"]),code=z.string().regex(/^\d{6}$/);
-  if(m==="POST"&&(path.startsWith("account/")||path==="otp"||path==="otp-verify")){await budget("customer-auth",12,400,300);if(ip)await limit("customer-auth-ip:"+ip,30,300)}
+  if(m==="POST"&&authRoute){await limit("customer-auth:"+caller,12,300);if(ip&&!customer)await limit("customer-auth-ip:"+ip,30,300);if(["account/signup-start","account/reset-start","otp"].includes(path))await limit("customer-auth-send:global",400,300);else if(["account/login","account/signup-confirm","account/reset-finish","otp-verify"].includes(path))await limit("customer-auth-verify:global",400,300)}
   const optText=(max:number)=>z.string().trim().max(max).optional().transform(v=>v||undefined);
   const dateText=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>{const d=new Date(v+"T00:00:00Z");return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v}).optional();
   const profileSchema=z.object({firstName:optText(80),lastName:optText(80),birthday:dateText,phone:z.string().trim().regex(/^\+[\d\s()-]{7,20}$/).optional().or(z.literal("").transform(()=>undefined)),gender:z.enum(["M","F"]).optional().or(z.literal("").transform(()=>undefined)),passportNumber:z.string().trim().regex(/^[A-Za-z0-9]{4,24}$/).optional().or(z.literal("").transform(()=>undefined)),passportExpiry:dateText,nationality:z.string().regex(/^[A-Z]{2}$/).optional().or(z.literal("").transform(()=>undefined)),passportIssueCountry:z.string().regex(/^[A-Z]{2}$/).optional().or(z.literal("").transform(()=>undefined))}).strict();
@@ -75,9 +89,9 @@ async function dispatch(req:Request,context:{params:Promise<{path:string[]}>}){
   if(path==="airports"&&m==="GET"){await limit("airport:"+caller,35,60);const q=parse(z.string().trim().min(2).max(60),new URL(req.url).searchParams.get("q"));return ok({airports:await airports(q)})}
   if(path==="countries"&&m==="GET"){await limit("countries:"+caller,10,60);return ok({countries:await countries()})}
   if(path==="cities"&&m==="GET"){await limit("cities:"+caller,20,60);const country=parse(z.string().regex(/^[A-Z]{2}$/),new URL(req.url).searchParams.get("country"));return ok({cities:await cities(country)})}
-  if(path==="search"&&m==="POST"){await budget("search",8,240,60);const query=parse(searchSchema,await input(req));const {offers,hotelPage}=await search(query,owner);return ok({offers,hotelPage})}
-  if(path==="verify"&&m==="POST"){await budget("verify",20,600,60);const {offerToken}=parse(z.object({offerToken:z.string().max(20000)}),await input(req));return ok(await verifyOffer(offerToken,owner))}
-  if(path==="checkout"&&m==="POST"){await budget("checkout",5,120,300);const body=parse(checkoutSchema,await input(req));if(customer&&hash("email:"+body.contact.email.trim().toLowerCase())!==customer.emailHash)throw new AppError("ACCOUNT_EMAIL_REQUIRED",403);const result=await prebook(body,owner);await grantActiveBooking(owner,result.booking.id);return ok(result)}
+  if(path==="search"&&m==="POST"){const query=parse(searchSchema,await input(req));await budget("search",8,240,60,true);const {offers,hotelPage}=await search(query,owner);return ok({offers,hotelPage})}
+  if(path==="verify"&&m==="POST"){const {offerToken}=parse(z.object({offerToken:z.string().max(20000)}),await input(req));await budget("verify",20,600,60,true);return ok(await verifyOffer(offerToken,owner))}
+  if(path==="checkout"&&m==="POST"){const body=parse(checkoutSchema,await input(req));if(customer&&hash("email:"+body.contact.email.trim().toLowerCase())!==customer.emailHash)throw new AppError("ACCOUNT_EMAIL_REQUIRED",403);await budget("checkout",5,120,300,true);const result=await prebook(body,owner);await grantActiveBooking(owner,result.booking.id);return ok(result)}
   if(path==="flight-extras"&&m==="POST"){const {bookingId}=parse(z.object({bookingId:id}),await input(req));return ok(await getExtras(bookingId,owner,await scope(bookingId)))}
   if(path==="flight-extras-update"&&m==="POST"){await limit("extras:"+caller,8,300);const b=parse(z.object({bookingId:id,version:z.number().int().nonnegative(),selected:selectionSchema}),await input(req));return ok(await updateExtras(b.bookingId,owner,b.version,b.selected,await scope(b.bookingId)))}
   if(path==="flight-extras-confirm"&&m==="POST"){const b=parse(z.object({bookingId:id,version:z.number().int().nonnegative()}),await input(req));return ok(await confirmExtras(b.bookingId,owner,b.version,await scope(b.bookingId)))}

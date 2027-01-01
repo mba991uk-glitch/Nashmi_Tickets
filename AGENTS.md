@@ -29,18 +29,20 @@ database will fail.
   Do not write new `timingSafeEqual` wrappers.
 - Identity hashes are `hash("email:" + email.trim().toLowerCase())`. Normalise inside the
   module that computes the hash, not only at the HTTP edge.
-- Abusive-traffic budgets key on the connection address (`cf-connecting-ip`) when present and
-  fall back to the session key. Never key a budget on a cookie alone: the caller can drop it.
+- Abusive-traffic budgets key on a verified customer identity when available, otherwise on
+  the connection address (`cf-connecting-ip`), or a shared `unknown` bucket if neither is available.
+  Never key a budget on a cookie alone: the caller can drop it.
 - Error responses must stay generic (`errorResponse`). Log codes and status numbers, never
   payloads, passenger data or credentials.
 - Request bodies are read with `boundedBody()`; do not call `req.text()` on an unbounded body.
 
 ## Security posture notes
 
-- Request budgets are layered: a per-caller key (address header, else session) **plus** a
-  deployment-wide `<name>:global` ceiling for every cost-bearing operation. Keep the global
-  ceiling when adding an endpoint; it is what survives cookie rotation and a rewritten or
-  missing address header.
+- Request budgets are layered: discovery and paid search/verify/checkout have a per-caller
+  limit plus a shared ceiling. Guest traffic can use up to 80% of these ceilings; keep the
+  other 20% for verified customers. Authentication sends and verification have separate
+  ceilings. Protected booking/payment and admin routes use separate per-caller limits,
+  not the discovery ceiling; their authorization is unchanged.
 - Responses ship HSTS, COOP, CORP, `X-Frame-Options: DENY`, `nosniff` and a restrictive CSP.
   `script-src`/`style-src` still carry `'unsafe-inline'` because the App Router streams inline
   scripts and components use inline `style` attributes; removing it needs nonce middleware.

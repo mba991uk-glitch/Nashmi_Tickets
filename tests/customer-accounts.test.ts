@@ -21,7 +21,7 @@ import {GET,POST} from "../src/app/api/[...path]/route";
 let client:PGlite;
 beforeAll(async()=>{client=new PGlite();await client.exec("CREATE ROLE nashmi_runtime");for(const name of ["0001_init","0002_admin","0003_calendar","0004_cancellations","0005_customer_accounts","0006_customer_runtime_permissions","0007_customer_signup_link","0008_customer_profile","0009_booking_service_requests"])await client.exec(readFileSync("migrations/"+name+".sql","utf8"));mock.db=drizzle(client,{schema})},30000);
 afterAll(async()=>client.close());
-beforeEach(()=>{mock.cookies.clear();mock.send.mockClear();mock.provider.mockClear()});
+beforeEach(async()=>{mock.cookies.clear();mock.send.mockClear();mock.provider.mockClear();await mock.db.delete(schema.rateLimits)});
 const pwd="A safe long test password 1!",newPwd="A different long password 2!";
 const addr=()=>randomUUID()+"@example.test";
 const emailHash=(e:string)=>hash("email:"+e);
@@ -190,6 +190,29 @@ describe("hardening regressions",()=>{
   expect(await counter("verify:global")).toBe(3);
   expect(await counter("verify:198.51.100.11")).toBe(1);
   expect(await counter("verify:198.51.100.12")).toBe(1);
+ });
+
+ it("preserves verified and active guest booking access when discovery budgets are exhausted",async()=>{
+  const ip={"cf-connecting-ip":"198.51.100.21"};
+  const seed=async(key:string,count:number)=>mock.db.insert(schema.rateLimits).values({key:hash("limit:"+key),count,expiresAt:new Date(Date.now()+60000)});
+  const owner=await session(),id=await row(addr(),owner);await grantActiveBooking(owner,id);
+  await seed("api:guest",2400);await seed("api:global",2400);await seed("verify:guest",480);await seed("verify:global",480);
+  expect((await request("verify",{offerToken:"v".repeat(40)},ip)).status).toBe(429);
+  // An existing guest booking does not share the depleted discovery allowance.
+  expect((await request("booking?id="+id,undefined,ip)).status).toBe(200);
+  expect((await request("payment",{bookingId:id,revision:""},ip)).status).not.toBe(429);
+  const email=addr();await register(email);const customerBooking=await row(email,"old-owner");
+  expect((await request("booking?id="+customerBooking,undefined,ip)).status).toBe(200);
+  // A verified identity may still enter the reserved discovery allowance; the invalid
+  // offer is refused by the ordinary offer ownership check, not by the guest ceiling.
+  expect((await request("verify",{offerToken:"v".repeat(40)},ip)).status).toBe(409);
+  const [counter]=await mock.db.select().from(schema.rateLimits).where(eq(schema.rateLimits.key,hash("limit:verify:global")));
+  expect(counter.count).toBe(481);
+ });
+
+ it("uses one fallback budget for missing and malformed connection addresses",async()=>{
+  for(let i=0;i<20;i++){mock.cookies.clear();expect((await request("verify",{offerToken:"v".repeat(40)},i%2?{"cf-connecting-ip":"not-an-ip"}:{})).status).toBe(409)}
+  mock.cookies.clear();expect((await request("verify",{offerToken:"v".repeat(40)})).status).toBe(429);
  });
 
  it("budgets one-time codes per network address even when the cookie is discarded",async()=>{

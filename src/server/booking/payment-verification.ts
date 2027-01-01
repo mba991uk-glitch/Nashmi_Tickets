@@ -4,6 +4,16 @@ export type PaymentCheck = "authorized" | "retryable" | "processing" | "cancelle
 export function validPublishableKey(value:unknown,sandbox:boolean):value is string {
  return typeof value==="string"&&new RegExp("^pk_"+(sandbox?"test":"live")+"_[A-Za-z0-9_]{8,250}$").test(value);
 }
+// The pinned provider SDK resolves its public sandbox configuration at this endpoint.
+// Hotels can omit publishableKey from both prebook responses. This fallback sends
+// only the sandbox mode selector; it never sends an intent, client secret or API key.
+export async function sandboxPublishableKey():Promise<string|undefined>{
+ try{
+  const r=await fetch("https://payment-wrapper.liteapi.travel/config",{method:"POST",headers:{"Content-Type":"application/json",accept:"application/json"},body:JSON.stringify({publicKey:"sandbox"}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+  if(!r.ok)return undefined;
+  const j=await r.json();return validPublishableKey(j?.publicKey,true)?j.publicKey:undefined;
+ }catch{return undefined}
+}
 export function intentId(secret:unknown):string|null {
  if(typeof secret!=="string")return null;
  return /^(pi_[A-Za-z0-9]+)_secret_[A-Za-z0-9]+$/.exec(secret)?.[1]??null;

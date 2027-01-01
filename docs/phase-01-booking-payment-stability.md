@@ -18,3 +18,5 @@ Perform a Sandbox checkout with an authorized lost return, card rejection, timeo
 
 ## Scope limits
 No proof of provider access or actual refund/hold release from unit tests. No guarantee of recovery if the inventory hold expires or the upstream APIs are unavailable. A failed submitted Book is not blindly repeated; unresolved money is escalated for provider review. The CAS guarantee is per checkout, not a global detection of a customer's separate searches/intentional independent bookings. Financial ledger and settlement rules remain Phase 02.
+
+In the hotel Sandbox, if the matching prebook read also omits its publishable key and no key is configured, the server can resolve the public test key using the same fixed configuration endpoint as the pinned Payment SDK. Only the public `sandbox` selector is sent; Stripe intent ID, environment, amount and currency checks remain mandatory. Live mode still requires a provider-issued or configured publishable key.

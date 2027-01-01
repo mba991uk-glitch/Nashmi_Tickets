@@ -68,4 +68,17 @@ describe("maintenance migration and cleanup",()=>{
   expect(await count("booking_events")).toBe(1);
   expect(await count("customer_auth_events")).toBe(1);
  },60000);
+ it("limits each challenge table to 5,000 deletes per pass",async()=>{
+  for(const table of ["otp_challenges","customer_signup_challenges"]){
+   await client.exec("INSERT INTO "+table+"(email_hash,code_hash,expires_at) SELECT 'batch-'||g,'x',now()-interval '2 days' FROM generate_series(1,5001) g");
+  }
+  await pruneExpiredRecords();
+  for(const table of ["otp_challenges","customer_signup_challenges"]){
+   expect((await keys(table)).filter(key=>key.startsWith("batch-")).length).toBe(1);
+   expect(await keys(table)).toContain("live");
+  }
+  await pruneExpiredRecords();
+  for(const table of ["otp_challenges","customer_signup_challenges"])expect((await keys(table)).filter(key=>key.startsWith("batch-")).length).toBe(0);
+ },60000);
+
 });

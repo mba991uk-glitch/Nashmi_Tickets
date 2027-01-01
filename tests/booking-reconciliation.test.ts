@@ -1,4 +1,4 @@
-import {describe,it,expect,vi,beforeAll,afterAll,beforeEach} from "vitest";
+import {describe,it,expect,vi,beforeAll,afterAll,beforeEach,afterEach} from "vitest";
 import {PGlite} from "@electric-sql/pglite";
 import {drizzle} from "drizzle-orm/pglite";
 import {readFileSync} from "node:fs";
@@ -11,11 +11,12 @@ vi.mock("@/config/env",()=>({config:()=>({bookingAllowed:true,sandbox:true})}));
 vi.mock("../src/server/providers/nuitee/client",()=>({provider:mock.provider}));
 vi.mock("../src/server/booking/payment-verification",async importOriginal=>({...await importOriginal<typeof import("../src/server/booking/payment-verification")>(),inspectPayment:mock.inspect}));
 vi.mock("../src/server/email/send",()=>({bookingNotification:mock.notify}));
-vi.mock("../src/server/security/session",()=>({hash:(s:string)=>s,equalSecret:(a:string,b:string)=>a===b,unseal:async(value:string)=>value==="secret"?"pi_demo_secret_value":({paymentPublishableKey:"pk_test_examplekey",contact:{email:"delivered@resend.dev",firstName:"Test",lastName:"User"},language:"en",passengers:[],guests:[]}),seal:async()=>"sandbox"}));
+vi.mock("../src/server/security/session",()=>({hash:(s:string)=>s,equalSecret:(a:string,b:string)=>a===b,unseal:async(value:string)=>value==="secret"?"pi_demo_secret_value":({paymentPublishableKey:value==="no-public-key"?undefined:"pk_test_examplekey",contact:{email:"delivered@resend.dev",firstName:"Test",lastName:"User"},language:"en",passengers:[],guests:[]}),seal:async()=>"sandbox"}));
 import {finalize,reconcileDueBookings,paymentSession} from "../src/server/booking/service";
 let client:PGlite;
 beforeAll(async()=>{client=new PGlite();await client.exec(readFileSync("migrations/0001_init.sql","utf8"));await client.exec(readFileSync("migrations/0004_cancellations.sql","utf8"));mock.db=drizzle(client,{schema})},30000);
 afterAll(async()=>client.close());
+afterEach(()=>vi.unstubAllGlobals());
 beforeEach(async()=>{await client.exec("TRUNCATE bookings CASCADE");mock.provider.mockReset();mock.notify.mockReset();mock.inspect.mockReset().mockResolvedValue("authorized")});
 async function row(status="BOOKING_PENDING",paymentStatus="VERIFYING",old=true){
  const id=randomUUID();const [b]=await mock.db.insert(schema.bookings).values({id,owner:id,emailHash:id,offerKey:id,kind:"flights",status,paymentStatus,price:"230.71",currency:"USD",markup:"7",providerId:id,reference:"FH-TEST",summary:{title:"Pegasus",date:"2027-01-20"},encryptedDetails:"sandbox",updatedAt:new Date(Date.now()-(old?180000:0))}).returning();return b;
@@ -132,6 +133,15 @@ it("does not re-open the payment SDK if the same intent is already authorized",a
  const b=await awaiting();
  expect(await paymentSession(b.id,b.owner,"payment:"+b.transactionId)).toEqual({resumeStatus:true});
  expect(mock.provider).not.toHaveBeenCalled();
+});
+it("opens a sandbox hotel payment when the matching prebook omits the public key",async()=>{
+ const b=await awaiting("hotels");
+ await mock.db.update(schema.bookings).set({encryptedDetails:"no-public-key",paymentStatus:"READY"}).where(eq(schema.bookings.id,b.id));
+ mock.provider.mockResolvedValue({data:{prebookId:b.prebookId,transactionId:b.transactionId,secretKey:"pi_demo_secret_value"}});
+ const fetcher=vi.fn().mockResolvedValue(Response.json({publicKey:"pk_test_examplekey"}));vi.stubGlobal("fetch",fetcher);mock.inspect.mockResolvedValue("retryable");
+ expect(await paymentSession(b.id,b.owner,"payment:"+b.transactionId)).toEqual({secretKey:"pi_demo_secret_value",publicKey:"sandbox"});
+ expect(mock.inspect).toHaveBeenCalledWith("pi_demo_secret_value","pk_test_examplekey",{amount:230.71,currency:"USD"},true);
+ expect(fetcher).toHaveBeenCalledTimes(1);expect(mock.provider).toHaveBeenCalledTimes(1);
 });
 it("refuses to expose payment credentials if the gateway cannot be verified",async()=>{
  const b=await awaiting();mock.inspect.mockResolvedValue("unavailable");
