@@ -29,7 +29,7 @@ async function readQuote(b:Row):Promise<Quote>{
   const booking=await provider(path(b)).then(data).catch(()=>null);
   const financials=readFlightFinancials(booking,b.currency,stored);
   const response=(await provider(path(b)+"/cancellations")).data;
-  quote=flightQuote(response,paid(b),Date.now(),financials);
+  quote=flightQuote(response,paid(b),Date.now(),financials,Number(b.markup));
   if(!quote){
    // Diagnostics contain only structural checks, never passenger or card data.
    const x=Array.isArray(response)&&response.length===1?response[0]:null;
@@ -67,7 +67,7 @@ async function saveOutcome(b:Row,raw:any,source:RefundObservation["source"]="pro
  if((record?.bookingId!=null||record?.paymentStatus==="refunded")&&record.bookingId!==b.providerId)throw new AppError("PROVIDER_UNAVAILABLE",502);
  const old=b.cancellationDetails??{...initialDetails(null),confirmedAt:b.status==="CANCELLED"?b.updatedAt.toISOString():null};
  const stored=(b.summary as OfferSummary).financials;
- const result=cancellationOutcome(raw,paid(b),{...old,financials:old.financials??old.quote?.financials??stored},b.kind);
+ const result=cancellationOutcome(raw,paid(b),{...old,financials:old.financials??old.quote?.financials??stored},b.kind,new Date().toISOString(),b.kind==="flights"?Number(b.markup):undefined);
  const paymentStatus=result.paymentStatus??b.paymentStatus;
  const details=recordRefundObservation(result.details,result.status,paymentStatus,source,result.details.checkedAt??new Date().toISOString());
  const firstHour=b.kind==="flights"&&result.details.confirmedAt&&Date.now()-Date.parse(result.details.confirmedAt)<3600000;

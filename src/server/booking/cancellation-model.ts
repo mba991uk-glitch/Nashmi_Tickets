@@ -12,7 +12,7 @@ export function validMoney(amount:unknown,currency:unknown,paid:Money):Money|nul
 export function makeQuote(paid:Money,refund:Money,penalty:Money|null,confidence:Quote["confidence"],dest:Destination,expiresAt:number):Quote{
  return {paid,refund,penalty,eligibility:refund.amount===0?"none":minor(refund.amount,paid.currency)===minor(paid.amount,paid.currency)?"full":"partial",confidence,destination:dest,expiresAt,estimated:true};
 }
-export function flightQuote(items:unknown,paid:Money,now=Date.now(),financials?:FlightFinancials):Quote|null{
+export function flightQuote(items:unknown,paid:Money,now=Date.now(),financials?:FlightFinancials,bookingMarkup?:number):Quote|null{
  if(!Array.isArray(items)||items.length!==1)return null;
  const x=items[0];if(!x||!["confirmed","estimated"].includes(x.confidence))return null;
  // Nuitee may omit expiresAt. A fresh quote is valid for local display for at most 60 seconds; confirmation always re-reads the provider.
@@ -23,11 +23,11 @@ export function flightQuote(items:unknown,paid:Money,now=Date.now(),financials?:
  if(!refund||refund.amount>0&&x.isRefundable===false&&x.isVoidable===false)return null;
  const penalty=x.penalty?.display==null?null:validMoney(x.penalty.display.amount,x.penalty.display.currency,paid);
  if(x.penalty?.display!=null&&!penalty||refund.amount===paid.amount&&penalty&&penalty.amount>0)return null;
- const balance=refundBalance(paid,refund,penalty,financials);
+ const balance=refundBalance(paid,refund,penalty,financials,bookingMarkup);
  // Display the two quoted figures independently. Never derive fees from their difference.
  if(refund.amount>balance.basis.amount)return null;
  const result=makeQuote(paid,refund,penalty,x.confidence,destination(x.destination),expiresAt);
- return {...result,eligibility:refund.amount===0?"none":minor(refund.amount,paid.currency)===minor(balance.basis.amount,paid.currency)&&!balance.inconsistent?"full":"partial",...(financials?{financials}:{})};
+ return {...result,eligibility:refund.amount===0?"none":minor(refund.amount,paid.currency)===minor(balance.basis.amount,paid.currency)&&!balance.retainedMargin?.amount&&!balance.inconsistent?"full":"partial",...(financials?{financials}:{})};
 }
 export function sameQuote(a:Quote,b:Quote){const key=(q:Quote)=>[q.paid.amount,q.paid.currency,q.refund.amount,q.refund.currency,q.penalty?.amount??null,q.penalty?.currency??null,q.eligibility,q.confidence,q.destination,...(["captured","baggage","total"] as const).flatMap(k=>[q.financials?.[k]?.amount??null,q.financials?.[k]?.currency??null])];return JSON.stringify(key(a))===JSON.stringify(key(b))}
 export function hotelRefund(price:number,currency:string,p:any[],now=Date.now()):number|null{
@@ -45,7 +45,7 @@ export function hotelRefund(price:number,currency:string,p:any[],now=Date.now())
  return minor(penalty,currency)>minor(price,currency)?null:round(Math.max(0,price-penalty),currency);
 }
 export function initialDetails(quote:Quote|null,requestedAt:string|null=null):CancellationDetails{return {quote,...(quote?.financials?{financials:quote.financials}:{}),requestedAt,confirmedAt:null,checkedAt:null,final:null,refundIssuedAt:null,attention:null}}
-export function cancellationOutcome(raw:any,paid:Money,previous:CancellationDetails,kind:string,now=new Date().toISOString()){
+export function cancellationOutcome(raw:any,paid:Money,previous:CancellationDetails,kind:string,now=new Date().toISOString(),bookingMarkup?:number){
  const x=raw?.booking??raw;
  const financials=kind==="flights"?readFlightFinancials(raw,paid.currency,previous.financials??previous.quote?.financials):undefined;
  if(financials)previous={...previous,financials};
@@ -64,7 +64,7 @@ export function cancellationOutcome(raw:any,paid:Money,previous:CancellationDeta
   }
   previous={...previous,providerAudit:audit};
  }
- const basis=refundBalance(paid,null,null,financials).basis;
+ const basis=refundBalance(paid,null,null,financials,bookingMarkup).basis;
  const status=String(x?.status??x?.bookingStatus??x?.order?.status??"").toUpperCase();
  const confirmed=["CANCELLED","CANCELLED_WITH_CHARGES","CANCELED"].includes(status);
  if(!confirmed)return {status:previous.confirmedAt?"CANCELLED":"CANCEL_PENDING",details:{...previous,checkedAt:now,attention:previous.confirmedAt?previous.attention:"awaiting_provider"},paymentStatus:null};
@@ -98,7 +98,7 @@ export function cancellationOutcome(raw:any,paid:Money,previous:CancellationDeta
  if(refund===null&&previous.final?.refund){refund=previous.final.refund;penalty=previous.final.penalty}
  const dest=destination(c?.destination??previous.final?.destination??(kind==="hotels"?"original_payment":"unknown"));
 
- const balance=refundBalance(paid,refund,penalty,financials);
+ const balance=refundBalance(paid,refund,penalty,financials,bookingMarkup);
  const changed=!!prior?.refund&&!!refund&&(
   prior.refund.amount!==refund.amount||prior.refund.currency!==refund.currency||
   prior.penalty?.amount!==penalty?.amount||prior.penalty?.currency!==penalty?.currency||prior.destination!==dest
@@ -106,7 +106,7 @@ export function cancellationOutcome(raw:any,paid:Money,previous:CancellationDeta
  const refundRevision=(previous.refundRevision??0)+(changed?1:0);
  const invalidReportedMoney=(c?.refund_amount!=null&&!validMoney(c.refund_amount,cur,paid))||(c?.cancellation_fee!=null&&!validMoney(c.cancellation_fee,cur,paid));
  const conflict=conflictingDue||conflictingFee||previous.attention==="entitlement_conflict";
- const discrepancy=flight&&!!refund&&(!!balance.unallocated||!!balance.bookingDifference?.amount);
+ const discrepancy=flight&&!!refund&&(!!balance.unallocated||!!balance.unexplainedBookingDifference?.amount);
  const flightEvidence=!flight||(
   typeof x.bookingId==="string"&&x.bookingId.length>0&&!!penalty&&
   !!previous.requestedAt&&Date.parse(x.refundedAt)>=Date.parse(previous.requestedAt)

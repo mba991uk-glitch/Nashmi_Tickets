@@ -238,6 +238,14 @@ describe("hardening regressions",()=>{
   expect(JSON.stringify(published)).not.toContain("7.5");
  });
 
+ it("keeps the original booking margin and provider capture out of customer responses",async()=>{
+  const owner=await session(),id=randomUUID(),paid={amount:166.32,currency:"USD"},financials={captured:{amount:155.44,currency:"USD"}};
+  await mock.db.insert(schema.bookings).values({id,owner,emailHash:emailHash(addr()),offerKey:id,kind:"flights",status:"CANCELLED",paymentStatus:"REFUND_PENDING",price:"166.32",currency:"USD",markup:"7",summary:{title:"Example flight",financials},cancellationDetails:{requestedAt:null,confirmedAt:null,checkedAt:null,refundIssuedAt:null,attention:null,final:null,financials,quote:{paid,refund:{amount:19.43,currency:"USD"},penalty:{amount:136.01,currency:"USD"},eligibility:"partial",confidence:"confirmed",destination:"original_payment",expiresAt:Date.now()+60000,estimated:true,financials}}});
+  const [b]=await mock.db.select().from(schema.bookings).where(eq(schema.bookings.id,id));
+  const published=publicBooking(b),json=JSON.stringify(published);
+  expect(json).not.toContain("155.44");expect(json).not.toContain("markup");expect(json).toContain("19.43");expect(published.summary.financials).toBeUndefined();expect(published.cancellation?.quote?.financials).toBeUndefined();
+ });
+
  it("prunes expired bookkeeping rows and keeps live ones",async()=>{
   const live=randomUUID(),dead=randomUUID();
   await mock.db.insert(schema.rateLimits).values([{key:live,count:1,expiresAt:new Date(Date.now()+3600000)},{key:dead,count:1,expiresAt:new Date(Date.now()-3*86400000)}]);

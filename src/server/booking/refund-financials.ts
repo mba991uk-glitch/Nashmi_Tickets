@@ -1,4 +1,4 @@
-import {decimals,minor,type Money} from "../pricing/money";
+import {decimals,minor,markup,type Money} from "../pricing/money";
 
 // Provider-reported amounts, not independent evidence of a customer's card statement.
 export type FlightFinancials={captured?:Money;baggage?:Money;total?:Money};
@@ -14,12 +14,16 @@ export function readFlightFinancials(raw:any,currency:string,previous?:FlightFin
  const result={captured:captured??previous?.captured,baggage:baggage??previous?.baggage,total:total??previous?.total};
  return Object.values(result).some(Boolean)?result:undefined;
 }
-export function refundBalance(booked:Money,refund:Money|null|undefined,penalty:Money|null|undefined,financials?:FlightFinancials){
+export function refundBalance(booked:Money,refund:Money|null|undefined,penalty:Money|null|undefined,financials?:FlightFinancials,bookingMarkup?:number){
  const currency=booked.currency,scale=10**decimals(currency);
  const units=(m:Money|null|undefined)=>m?.currency===currency&&Number.isFinite(m.amount)&&m.amount>=0&&Number.isSafeInteger(minor(m.amount,currency))?minor(m.amount,currency):null;
  const money=(n:number|null):Money|null=>n===null?null:{amount:n/scale,currency};
  const b=units(booked)!,c=units(financials?.captured),r=units(refund),p=units(penalty),basis=c??b;
+ // Only recognise a retained margin when the original booking percentage explains
+ // the entire signed difference exactly in currency minor units. Never use today's settings.
+ const retained=c!==null&&b>=c&&bookingMarkup!==undefined&&Number.isFinite(bookingMarkup)&&bookingMarkup>=0&&bookingMarkup<=50&&
+  minor(markup(money(c)!,bookingMarkup).amount,currency)===b?b-c:0;
  const gap=r===null?null:basis-r;
  const remainder=gap===null||p===null?null:gap-p;
- return {basis:money(basis)!,captured:c!==null?money(c):null,bookingDifference:c===null?null:money(Math.abs(b-c)),difference:gap!==null&&gap>=0?money(gap):null,unallocated:remainder!==null&&remainder>0?money(remainder):null,inconsistent:(gap!==null&&gap<0)||(remainder!==null&&remainder<0)};
+ return {basis:money(basis)!,captured:c!==null?money(c):null,bookingDifference:c===null?null:money(Math.abs(b-c)),retainedMargin:money(retained),unexplainedBookingDifference:c===null?null:money(Math.abs(b-c-retained)),difference:gap!==null&&gap>=0?money(gap):null,unallocated:remainder!==null&&remainder>0?money(remainder):null,inconsistent:(gap!==null&&gap<0)||(remainder!==null&&remainder<0)};
 }

@@ -241,3 +241,49 @@ describe("phase 2 financial observation and external cancellation",()=>{
   expect(r.paymentStatus).toBe("REFUND_REVIEW");expect(r.details.final?.refund?.amount).toBe(80);expect(r.details.refundIssuedAt).toBeNull();
  });
 });
+
+
+describe("original booking margin reconciliation",()=>{
+ const now="2027-01-02T00:00:00Z",requested="2027-01-01T23:00:00Z";
+ const net={amount:155.44,currency:"USD"};
+ const money=(amount:number)=>({amount,currency:"USD"});
+ const raw={bookingId:"test",status:"CANCELLED_WITH_CHARGES",paymentStatus:"completed",payment:net,currency:"USD",cancellation:{refund_amount:19.43,cancellation_fee:136.01,currency:"USD",destination:"original_payment"}};
+ it.each([0,5,7,15,20,12.5,50])("recognises the original %s%% rate without hiding discrepancies",percent=>{
+  const booked=money(Math.round(15544*(1+percent/100))/100),financials={captured:net};
+  const b=refundBalance(booked,money(19.43),money(136.01),financials,percent);
+  expect(b.retainedMargin?.amount).toBe(Math.round((booked.amount-net.amount)*100)/100);
+  expect(b.unexplainedBookingDifference?.amount).toBe(0);
+  expect(b.unallocated).toBeNull();
+  const outcome=cancellationOutcome(raw,booked,initialDetails(null,requested),"flights",now,percent);
+  expect(outcome.paymentStatus).toBe("REFUND_PENDING");expect(outcome.details.attention).toBeNull();
+  expect(outcome.details.refundIssuedAt).toBeNull();
+  const settled=cancellationOutcome({...raw,paymentStatus:"refunded",amountRefunded:19.43,refundedAt:"2027-01-01T23:30:00Z"},booked,outcome.details,"flights",now,percent);
+  expect(settled.paymentStatus).toBe("REFUND_ISSUED");
+  expect(cancellationOutcome({...raw,cancellation:{...raw.cancellation,cancellation_fee:136}},booked,outcome.details,"flights",now,percent).paymentStatus).toBe("REFUND_REVIEW");
+  expect(cancellationOutcome(raw,money(booked.amount+0.01),outcome.details,"flights",now,percent).paymentStatus).toBe("REFUND_REVIEW");
+ });
+ it("reconciles AV5W5B without pretending the transfer occurred",()=>{
+  const result=cancellationOutcome(raw,money(166.32),{...initialDetails(null,requested),attention:"financial_discrepancy"},"flights",now,7);
+  expect(result.paymentStatus).toBe("REFUND_PENDING");expect(result.details.final?.refund?.amount).toBe(19.43);
+  expect(result.details.transferred).toBeNull();expect(result.details.refundIssuedAt).toBeNull();
+  expect(cancellationOutcome(raw,money(166.32),result.details,"flights",now,15).paymentStatus).toBe("REFUND_REVIEW");
+ });
+ it("never counts an unexplained difference as a margin, even when captured is above the booking",()=>{
+  for(const percent of [undefined,0,15,NaN])expect(refundBalance(money(166.32),money(19.43),money(136.01),{captured:net},percent).unexplainedBookingDifference?.amount).toBe(10.88);
+  expect(refundBalance(money(150),money(19.43),money(136.01),{captured:net},7).unexplainedBookingDifference?.amount).toBe(5.44);
+ });
+ it("does not describe a provider full refund as a customer full refund when margin is retained",()=>{
+  const q=flightQuote([{...quote(),refund:{display:net},penalty:{display:money(0)}}],money(166.32),Date.now(),{captured:net},7);
+  expect(q?.eligibility).toBe("partial");expect(q?.refund.amount).toBe(155.44);
+ });
+ it("uses the historical row markup during automatic reconciliation",async()=>{
+  mock.provider.mockReset();
+  const b=await booking();
+  await client.query("UPDATE bookings SET price=166.32,currency='USD',markup=7,status='CANCELLED',payment_status='REFUND_REVIEW',cancellation_details=$2,cancellation_check_at=now()-interval '1 second' WHERE id=$1",[b.id,JSON.stringify({...initialDetails(null,new Date().toISOString()),attention:"financial_discrepancy"})]);
+  const [row]=await mock.db.select().from(schema.bookings).where((await import("drizzle-orm")).eq(schema.bookings.id,b.id));
+  mock.provider.mockResolvedValue({data:{...raw,bookingId:b.providerId}});
+  const r=await reconcileCancellation(row);
+  expect(r.paymentStatus).toBe("REFUND_PENDING");expect(Number(r.refund)).toBe(19.43);expect(r.cancellationDetails?.refundIssuedAt).toBeNull();
+  expect(mock.provider.mock.calls.every(c=>!c[2]?.method)).toBe(true);
+ });
+});
