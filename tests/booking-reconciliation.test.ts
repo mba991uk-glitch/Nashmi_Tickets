@@ -23,7 +23,7 @@ async function row(status="BOOKING_PENDING",paymentStatus="VERIFYING",old=true){
 }
 const current=async(id:string)=>(await mock.db.select().from(schema.bookings).where(eq(schema.bookings.id,id)))[0];
 describe("scheduled booking reconciliation",()=>{
- it("continues after the browser closes; sends no second pending notice, then separate confirmation only when provider confirms",async()=>{
+ it("continues after the browser closes; sends no pending notice and only the payment receipt when the provider confirms a flight",async()=>{
   const b=await row();
   mock.provider.mockResolvedValue({data:[{booking:{bookingId:b.providerId,bookingRef:"FH-TEST",status:"PENDING_CONFIRMATION",paymentStatus:"pending"}}]});
   await reconcileDueBookings();
@@ -31,7 +31,7 @@ describe("scheduled booking reconciliation",()=>{
   await mock.db.update(schema.bookings).set({updatedAt:new Date(Date.now()-180000)}).where(eq(schema.bookings.id,b.id));
   mock.provider.mockResolvedValue({data:[{booking:{bookingId:b.providerId,bookingRef:"FH-TEST",status:"CONFIRMED",paymentStatus:"completed",ticketData:{tickets:[{number:"test"}]}}}]});
   await reconcileDueBookings();c=await current(b.id);
-  expect(c.status).toBe("CONFIRMED");expect(c.paymentStatus).toBe("CONFIRMED");expect(c.ticketStatus).toBe("TICKETED");expect(mock.notify.mock.calls.map(x=>x[2])).toEqual(["payment","confirmation"]);
+  expect(c.status).toBe("CONFIRMED");expect(c.paymentStatus).toBe("CONFIRMED");expect(c.ticketStatus).toBe("TICKETED");expect(mock.notify.mock.calls.map(x=>x[2])).toEqual(["payment"]);
   expect(mock.provider.mock.calls.every(x=>x[0]==="/flights/bookings/"+b.providerId&&x[1]===undefined&&!x[2]?.method)).toBe(true);
  });
  it("does not interrupt a new finalization or submit another charge",async()=>{
