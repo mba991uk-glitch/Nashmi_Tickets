@@ -14,8 +14,8 @@ it("reports only a sent confirmation for the exact authorized, paid and confirme
  const rows=await Promise.all(["CONFIRMED","CONFIRMED","CONFIRMED","BOOKING_PENDING","CANCELLED","CONFIRMED"].map(async(status,i)=>{
   const id=randomUUID(),paymentStatus=i===5?"VERIFYING":"CONFIRMED";
   await mock.db.insert(schema.bookings).values({id,owner:id,emailHash:id,offerKey:id,kind:"flights",status,paymentStatus,price:"100",currency:"USD",markup:"0",summary:{},encryptedDetails:"sandbox"});
-  await mock.db.insert(schema.emailEvents).values({bookingId:id,key:(i===2?"pending/":"confirmation/")+id,status:i===1?"NEEDS_RETRY":"SENT"});
-  return {id,status,paymentStatus};
+  await mock.db.insert(schema.emailEvents).values({bookingId:id,key:(i===2?"confirmation/":"flight-confirmation/")+id,status:i===1?"NEEDS_RETRY":"SENT"});
+  return {id,kind:"flights",status,paymentStatus};
  }));
  const result=await withConfirmationEmail(rows);
  expect(result.map(b=>b.confirmationEmailSent)).toEqual([true,false,false,undefined,undefined,undefined]);
