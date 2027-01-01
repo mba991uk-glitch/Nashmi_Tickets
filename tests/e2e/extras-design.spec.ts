@@ -1,0 +1,26 @@
+import {test,expect} from "@playwright/test";
+for(const lang of ["ar","en"])for(const theme of ["light","dark"])test(`extras ${lang} ${theme} responsive, live options, segment isolation and optional checkout`,async({page})=>{
+ const price={amount:100,currency:"USD"},summary={kind:"flights",title:"ND",subtitle:"AMM → IST",date:"2027-01-13",price,passportRequired:false,refundable:false,stops:0,minutes:120,segments:[{segmentKey:"out",origin:"AMM",destination:"IST",carrier:"ND",flight:"ND1",departure:"2027-01-13T10:00:00Z",arrival:"2027-01-13T12:00:00Z",minutes:120,direction:"OUTBOUND"},{segmentKey:"back",origin:"IST",destination:"AMM",carrier:"ND",flight:"ND2",departure:"2027-01-20T10:00:00Z",arrival:"2027-01-20T12:00:00Z",minutes:120,direction:"INBOUND"}]};
+ const seats=["out","back"].flatMap((segmentKey,k)=>Array.from({length:18},(_,i)=>({key:`seat-${k}-${i}`,category:"seat",seatNumber:`${14+Math.floor(i/6)}${"ABCDEF"[i%6]}`,name:"Seat "+i,segmentKey,bagType:"",price:{amount:10+i,currency:"USD"},passengerType:"ALL",maxQuantity:1}))).filter(o=>o.seatNumber!=="15B");
+ const bag={key:"bag",category:"baggage",bagType:"CHECKED",weight:23,name:"Checked 23 kg",segmentKey:"out",price:{amount:20,currency:"USD"},passengerType:"ALL",maxQuantity:1};
+ const booking={id:"test-booking",kind:"flights",status:"EXTRAS_PENDING",paymentStatus:"NONE",ticketStatus:"NOT_ISSUED",reference:null,summary,price,refund:null};
+ await page.addInitScript(({lang,theme})=>{localStorage.setItem("nt_lang",lang);localStorage.setItem("nt_theme",theme)},{lang,theme});
+ await page.route("**/api/**",route=>{const p=new URL(route.request().url()).pathname.split("/").pop();return route.fulfill(p==="search"?{json:{offers:[{token:"extras-test",summary}]}}:p==="verify"?{json:{summary,offerToken:"extras-test"}}:p==="checkout"?{json:{booking,extras:{options:[...seats,bag],selected:[],version:0,passengerTypes:[0]},paymentReady:false}}:p==="flight-extras-confirm"?{json:{booking:{...booking,status:"PAYMENT_PENDING",paymentStatus:"READY"},paymentReady:true}}:{status:503,json:{error:"UNAVAILABLE"}})});
+ await page.goto("/");
+ await page.getByRole("button",{name:lang==="ar"?"ابحث عن الرحلات":"Search flights",exact:true}).click();
+ await page.locator(".jet-flight-ticket").first().getByRole("button",{name:lang==="ar"?"عرض تفاصيل الرحلة":"View flight details"}).click();
+ await page.getByRole("button",{name:lang==="ar"?"المتابعة إلى بيانات المسافرين":"Continue to traveller details"}).click();
+ const form=page.locator(".checkout-fields");
+ for(const [name,value] of Object.entries({email:"sample@example.com",firstName:"Elena",lastName:"Martinez",phone:"790123456",p0firstName:"Elena",p0lastName:"Martinez",p0birthday:"1990-06-15"}))await form.locator('[name="'+name+'"]').fill(value);
+ await form.locator('[name="p0nationality"]').selectOption("JO");await form.locator('input[type="checkbox"]').check();
+ await page.getByRole("button",{name:lang==="ar"?"المتابعة إلى الخدمات الإضافية":"Continue to extras"}).click();
+ const modal=page.locator(".flight-addons");await expect(modal).toBeVisible();await expect(modal.locator(".seat-choice")).toHaveCount(34);
+ const first=modal.locator(".seat-segment").first();await expect(first.locator(".aircraft-nose")).toBeVisible();await expect(first.locator(".seat-choice").first().locator("small")).toHaveText("10.00USD");await expect(first.locator(".aircraft-seat-unknown")).toHaveCount(1);await first.locator(".seat-choice").nth(0).click();await first.locator(".seat-choice").nth(1).click();
+ await expect(first.locator(".seat-choice[aria-pressed=true]")).toHaveCount(1);await expect(first.locator(".seat-choice").nth(1)).toHaveAttribute("aria-pressed","true");
+ const tabs=modal.locator(".seat-route-tabs button");await tabs.nth(1).click();const back=modal.locator(".seat-segment").nth(1);await expect(back).toBeVisible();await back.locator(".seat-choice").first().click();await expect(back.locator(".seat-choice[aria-pressed=true]")).toHaveCount(1);await tabs.first().click();await expect(first.locator(".seat-choice[aria-pressed=true]")).toHaveCount(1);
+ for(const width of [320,390,430,760,1440]){await page.setViewportSize({width,height:900});const result=await modal.evaluate(e=>({overflow:e.scrollWidth>e.clientWidth+1,fit:[...e.querySelectorAll(".addons-panel,.seat-list,.bag-option,.addons-checkout")].every(x=>{const r=x.getBoundingClientRect(),m=e.getBoundingClientRect();return r.width===0||r.left>=m.left-1&&r.right<=m.right+1}),photo:getComputedStyle(e.querySelector(".modal-header")!,"::before").backgroundImage}));expect(result.overflow||!result.fit,JSON.stringify({width,lang,theme,result})).toBe(false);expect(result.photo).toContain("/cards/passengers.webp")}
+ await page.setViewportSize({width:390,height:900});await modal.evaluate(e=>e.scrollTop=0);await first.locator(".aircraft-nose").scrollIntoViewIfNeeded();await page.screenshot({path:`/tmp/nt-addons-${lang}-${theme}.png`});
+ await modal.getByRole("button",{name:lang==="ar"?"التراجع عن التعديلات":"Discard changes"}).click();await expect(first.locator(".seat-choice[aria-pressed=true]")).toHaveCount(0);
+ await modal.getByRole("button",{name:lang==="ar"?"المتابعة إلى الدفع":"Continue to payment"}).click();
+ await expect(page.getByRole("button",{name:lang==="ar"?"ادفع الآن":"Pay now"})).toBeVisible();
+});

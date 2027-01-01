@@ -1,0 +1,47 @@
+import {test,expect} from "@playwright/test";
+for(const lang of ["ar","en"])test(`Hotel discovery and official invoice ${lang}`,async({page})=>{
+ const t=(ar:string,en:string)=>lang==="ar"?ar:en;
+ const price={amount:200,currency:"USD"};
+ const base={kind:"hotels",title:"Grand Hotel",hotelId:"h1",subtitle:"Supplier named room",date:"2027-01-15",endDate:"2027-01-18",price,refundable:true,stars:5,rating:9,hotelAmenities:["Pool","Wi-Fi"],board:"Breakfast",hotelRoomRates:[{occupancyNumber:1,name:"Supplier named room",board:"Breakfast",mappedRoomId:"11"}]};
+ const other={...base,hotelId:"h2",title:"Budget Hotel",stars:2,rating:6,hotelAmenities:["Wi-Fi"],price:{amount:100,currency:"USD"}};
+ const content={description:"Property description",important:"Bring valid ID",coordinates:{lat:33.2,lng:35.4},checkin:"15:00",checkout:"11:00",rooms:[{occupancyNumber:1,description:"Mapped room only",size:33,sizeUnit:"m2",amenities:["Telephone"],photos:["https://test.invalid/room.jpg"]}]};
+ const booking={id:"hotel-booking",kind:"hotels",status:"CONFIRMED",paymentStatus:"CONFIRMED",ticketStatus:"NOT_ISSUED",reference:"HT123",price,summary:base,refund:null,confirmationEmailSent:true};
+ const requests:any[]=[];
+ await page.addInitScript(lang=>{localStorage.setItem("nt_lang",lang);localStorage.setItem("nt_currency","USD")},lang);
+ await page.route("https://test.invalid/**",route=>route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180"><rect width="300" height="180" fill="#43507f"/></svg>'}));
+ await page.route("**/api/**",route=>{
+  const p=new URL(route.request().url()).pathname.split("/").pop();
+  if(p==="search"){const q=route.request().postDataJSON();requests.push(q);return route.fulfill({json:{offers:q.offset===30?[{token:"a",summary:base}]:[{token:"a",summary:base},{token:"b",summary:other}],hotelPage:{offset:q.offset??0,hasMore:!q.offset,propertiesChecked:30}}})}
+  if(p==="verify")return route.fulfill({json:{summary:{...base,hotelContent:content},verified:false}});
+  if(p==="bookings")return route.fulfill({json:{bookings:[booking]}});
+  if(p==="hotel-invoice")return route.fulfill({contentType:"application/pdf",body:"%PDF-1.4\n%%EOF"});
+  if(p==="rates")return route.fulfill({json:{rates:{USD:1,JOD:.709}}});
+  return route.fulfill({status:503,json:{error:"UNAVAILABLE"}});
+ });
+ await page.goto("/hotels");
+ await page.getByLabel(t("اسم الفندق (اختياري)","Hotel name (optional)")).fill("Grand");
+ await page.getByLabel(t("جنسية النزيل","Guest nationality")).selectOption("DE");
+ await page.getByRole("button",{name:t("ابحث عن الفنادق","Search hotels"),exact:true}).click();
+ await expect(page.locator(".jet-stay")).toHaveCount(2);
+ expect(requests[0]).toMatchObject({hotelName:"Grand",nationality:"DE"});
+ await page.getByRole("button",{name:t("الأعلى تقييمًا","Top rated")}).click();
+ await expect(page.locator(".jet-stay").first()).toContainText("Grand Hotel");
+ await page.getByRole("button",{name:t("تصفية","Filter"),exact:true}).click();
+ await page.getByLabel(t("عدد النجوم الأدنى","Minimum stars")).selectOption("4");
+ await page.getByRole("button",{name:new RegExp(t("عرض النتائج","Show results"))}).click();
+ await expect(page.locator(".jet-stay")).toHaveCount(1);
+ await page.getByRole("button",{name:t("المزيد من الفنادق","More hotels")}).click();
+ await expect.poll(()=>requests.at(-1)?.offset).toBe(30);
+ await expect(page.locator(".hotel-pagination")).toContainText("2");
+ await page.getByRole("button",{name:t("عرض الفندق والغرف","View hotel & rooms")}).click();
+ await expect(page.locator(".hotel-review")).toContainText("Mapped room only");
+ await expect(page.locator(".hotel-room-photos img")).toHaveAttribute("src","https://test.invalid/room.jpg");
+ await expect(page.locator(".hotel-review")).toContainText("Supplier named room");
+ await expect(page.locator(".hotel-map-link")).toHaveAttribute("href",/33.2%2C35.4/);
+ await page.setViewportSize({width:320,height:800});
+ expect(await page.locator(".hotel-review").evaluate(el=>el.scrollWidth<=el.clientWidth+3)).toBe(true);
+ await page.goto("/my-bookings");
+ const download=page.waitForEvent("download");
+ await page.getByRole("button",{name:t("تنزيل فاتورة الفندق PDF","Download hotel invoice PDF")}).click();
+ expect((await download).suggestedFilename()).toBe("Nashmi-hotel-invoice.pdf");
+});

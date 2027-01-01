@@ -1,0 +1,70 @@
+import {test,expect} from "@playwright/test";
+for(const lang of ["ar","en"])for(const theme of ["light","dark"])test(`Hotel journey ${lang} ${theme}: exact room, guest details, payment, receipt & refund`,async({page})=>{
+ const t=(ar:string,en:string)=>lang==="ar"?ar:en;
+ const price={amount:210.5,currency:"USD"},secondPrice={amount:250,currency:"USD"};
+ const base={kind:"hotels",title:"Test Grand Hotel",hotelId:"123",subtitle:"Standard room",date:"2027-01-13",endDate:"2027-01-16",price,refundable:true,stars:4,rating:8.6,board:"Breakfast",hotelCity:"Istanbul",hotelAddress:"Example address",hotelAmenities:["Wi-Fi","Pool"],image:"https://test.invalid/hotel1.jpg",hotelImages:["https://test.invalid/hotel1.jpg","https://test.invalid/hotel2.jpg"],stayRooms:1,stayGuests:1,fees:[{amount:10,currency:"USD",included:false,description:"City tax"}],policy:[{tag:"RFN",rules:[{cancelTime:"2027-01-10",amount:25,currency:"USD"}]}]};
+ const offers=[{token:"first",summary:base},{token:"second",summary:{...base,subtitle:"Deluxe room",price:secondPrice}}];
+ const confirmed={id:"test-hotel",kind:"hotels",status:"CONFIRMED",paymentStatus:"CONFIRMED",ticketStatus:"NOT_ISSUED",reference:"HT123",price:secondPrice,summary:offers[1].summary,confirmationEmailSent:true,refund:null};
+ const ready={...confirmed,status:"PAYMENT_PENDING",paymentStatus:"READY",reference:null,paymentRevision:"a".repeat(64)};
+ const quote={paid:secondPrice,refund:{amount:200,currency:"USD"},penalty:{amount:50,currency:"USD"},eligibility:"partial",destination:"original_payment",expiresAt:Date.now()+240000,token:"quote"};
+ let payCalls=0,checkout:any;
+ await page.addInitScript(({lang,theme})=>{localStorage.setItem("nt_lang",lang);localStorage.setItem("nt_theme",theme);localStorage.setItem("nt_currency","USD")},{lang,theme});
+ await page.route("https://test.invalid/**",route=>route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180"><rect width="300" height="180" fill="#43507f"/></svg>'}));
+ await page.route("https://payment-wrapper.liteapi.travel/**",route=>route.fulfill({contentType:"application/javascript",body:'window.LiteAPIPayment=class{constructor(c){this.c=c} handlePayment(){let target=document.querySelector(this.c.targetElement);let b=document.createElement("button");b.className="lp-submit-button";b.textContent=this.c.submitButton.text;target.append(b)}}'}));
+ await page.route("**/api/**",route=>{
+  const p=new URL(route.request().url()).pathname.split("/").pop();
+  if(p==="search")return route.fulfill({json:{offers}});
+  if(p==="verify"){const o=offers.find(o=>o.token===route.request().postDataJSON().offerToken)!;return route.fulfill({json:{summary:o.summary,offerToken:o.token}})}
+  if(p==="checkout"){checkout=route.request().postDataJSON();return route.fulfill({json:{booking:ready}})}
+  if(p==="payment"){payCalls++;return route.fulfill({json:{publicKey:"sandbox",secretKey:"test-only"}})}
+  if(p==="finalize")return route.fulfill({json:confirmed});
+  if(p==="cancel-quote")return route.fulfill({json:quote});
+  if(p==="cancel")return route.fulfill({json:{...confirmed,status:"CANCELLED",paymentStatus:"REFUND_REVIEW",cancellation:{quote,requestedAt:"2026-12-31T02:05:30Z",confirmedAt:"2026-12-31T02:05:31Z",final:{refund:quote.refund,penalty:quote.penalty,destination:"original_payment"}}}});
+  if(p==="rates")return route.fulfill({json:{rates:{USD:1,JOD:.709}}});
+  return route.fulfill({status:503,json:{error:"UNAVAILABLE"}});
+ });
+ await page.goto("/hotels");
+ await page.getByRole("button",{name:t("ابحث عن الفنادق","Search hotels"),exact:true}).click();
+ const card=page.locator(".jet-stay");
+ await expect(card).toHaveCount(1);await expect(card).toContainText("8.6");
+ await expect(page.locator(".jet-hotel-heading")).toBeVisible();
+ async function fit(selector:string){for(const width of [320,390,430,760,1440]){await page.setViewportSize({width,height:900});expect(await page.locator(selector).evaluate(el=>[el,...el.querySelectorAll("button,.hotel-dates,.hotel-room-option,.form-field,input,.hotel-payment-stay")].filter(e=>e.getBoundingClientRect().width>0).every(e=>e.getBoundingClientRect().left>=-1&&e.getBoundingClientRect().right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+3)),width+" "+selector).toBe(true)}}
+ await fit(".jet-hotel-results");
+ await card.getByRole("button",{name:t("عرض الفندق والغرف","View hotel & rooms")}).click();
+ const review=page.locator(".hotel-review");
+ await expect(review.locator(".hotel-property-card")).toContainText("Test Grand Hotel");
+ await expect(review.locator(".hotel-amenities")).toContainText("Wi-Fi");
+ await expect(review.locator(".hotel-photo-controls")).toContainText("1 / 2");
+ await review.getByRole("button",{name:t("الصورة التالية","Next photo")}).click();
+ await expect(review.locator(".hotel-photo-controls")).toContainText("2 / 2");
+ await expect(review.locator(".hotel-room-selected")).toContainText("Standard room");
+ await fit(".hotel-review");
+ await review.locator(".hotel-room-option").click();
+ await expect(review.locator(".hotel-room-selected")).toContainText("Deluxe room");
+ await review.getByRole("button",{name:t("المتابعة إلى بيانات النزلاء","Continue to guest details")}).click();
+ const guests=page.locator(".hotel-guests"),form=guests.locator(".checkout-fields");
+ await expect(guests.locator(".checkout-steps .active")).toContainText(t("النزلاء","Guests"));
+ await expect(form.locator('[name="phone"]')).toHaveValue("");
+ for(const [name,value] of Object.entries({email:"sample@example.com",firstName:"Elena",lastName:"Martinez",phone:"790123456",g0firstName:"Elena",g0lastName:"Martinez"}))await form.locator('[name="'+name+'"]').fill(value);
+ await fit(".hotel-guests");
+ const next=form.getByRole("button",{name:t("التحقق والمتابعة","Verify and continue")});
+ await expect(next).toBeDisabled();await form.locator('input[type="checkbox"]').check();await next.click();
+ const payment=page.locator(".checkout-payment");
+ await expect(payment.locator(".checkout-steps .done")).toHaveCount(2);
+ await expect(payment.locator(".hotel-payment-stay")).toContainText("Deluxe room");
+ await expect(payment.locator(".payment-charge strong")).toContainText("250.00");
+ expect(checkout.offerToken).toBe("second");expect(checkout.guests).toEqual([{occupancyNumber:1,firstName:"Elena",lastName:"Martinez"}]);expect(checkout.passengers).toEqual([]);expect(checkout.contact.phoneCountryCode).toBe("+962");
+ expect(payCalls).toBe(0);
+ await fit(".checkout-payment");
+ await payment.locator(".payment-launch").click();await expect(payment.locator(".lp-submit-button")).toBeVisible();expect(payCalls).toBe(1);
+ await page.goto("/payment-return?id=test-hotel");
+ await expect(page.locator(".booking-hotel-hero .booking-success")).toBeVisible();await expect(page.locator(".booking-email-notice")).toBeVisible();
+ await expect(page.locator(".hotel-receipt")).toContainText("HT123");await expect(page.locator(".hotel-receipt")).toContainText("Deluxe room");
+ await page.getByRole("button",{name:t("عرض شروط الإلغاء","Review cancellation")}).click();
+ const panel=page.locator(".hotel-booking-card .cancel-review");
+ await expect(panel).toBeVisible();await expect(panel.locator(".cancel-total")).toContainText("200.00");
+ await expect(panel.getByRole("button",{name:t("تأكيد إلغاء الحجز","Confirm cancellation")})).toBeDisabled();
+ await panel.getByRole("checkbox").check();await panel.getByRole("button",{name:t("تأكيد إلغاء الحجز","Confirm cancellation")}).click();
+ await expect(page.locator(".cancel-progress li.complete")).toHaveCount(3);
+ await expect(page.locator(".cancel-status-note")).toContainText(t("لم يتأكد تحويله بعد","Transfer has not been confirmed"));
+});

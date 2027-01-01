@@ -1,0 +1,42 @@
+import {beforeEach,afterEach,describe,it,expect,vi} from "vitest";
+import {hotelOccupancies,hotelGuestRooms} from "../src/shared/hotel";
+import {hotelDetails,hotelListing,hotelRoomRates,hotelHeadline} from "../src/server/providers/nuitee/hotel-model";
+import {hotelSearch} from "../src/server/providers/nuitee/validation";
+import {hotelInvoice} from "../src/server/booking/hotel-invoice";
+import {hotelFees,policy,search,readOffer} from "../src/server/providers/nuitee/search";
+import type {OfferSummary} from "../src/server/providers/nuitee/types";
+const upstream=vi.hoisted(()=>vi.fn());
+vi.mock("../src/server/providers/nuitee/client",()=>({provider:upstream}));
+vi.mock("../src/server/admin/settings",()=>({getSettings:async()=>({value:{hotels:true,flights:true,markup:7,currencies:["USD"]}})}));
+vi.mock("../src/server/security/session",()=>({seal:async(value:unknown)=>JSON.stringify(value),unseal:async(value:string)=>JSON.parse(value)}));
+vi.mock("../src/config/env",()=>({config:()=>({NUITEE_API_KEY:"sand_test_only"})}));
+const party={adults:3,rooms:2,childrenAges:[3,9],childRooms:[2,1]};
+const date=new Date(Date.now()+4*86400000).toISOString().slice(0,10),checkout=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+const input={kind:"hotels" as const,city:"Istanbul",country:"TR",currency:"USD" as const,language:"en" as const,date,checkout,...party,nationality:"DE",hotelName:"Grand",offset:30};
+const rates=[{occupancyNumber:2,name:"Family Room",mappedRoomId:22,adultCount:1,childCount:1,boardType:"BB"},{occupancyNumber:1,name:"Standard Room",mappedRoomId:11,adultCount:2,childCount:1,boardType:"RO"}];
+const selected=hotelRoomRates(rates,party)!;
+const summary:OfferSummary={kind:"hotels",title:"Hotel A",hotelId:"h1",subtitle:"Original names",date,endDate:checkout,price:{amount:120,currency:"USD"},refundable:null,hotelRoomRates:selected};
+beforeEach(()=>{upstream.mockReset()});afterEach(()=>vi.unstubAllGlobals());
+describe("hotel phase 4",()=>{
+ it("uses the same child allocation for search and checkout",()=>{expect(hotelOccupancies(party)).toEqual([{adults:2,children:[9]},{adults:1,children:[3]}]);expect(hotelGuestRooms(party)).toEqual([1,1,1,2,2]);expect(hotelSearch.safeParse(input).success).toBe(true);expect(hotelSearch.safeParse({...input,childRooms:[3,1]}).success).toBe(false);expect(hotelSearch.safeParse({...input,offset:31}).success).toBe(false)});
+ it("rejects incomplete or duplicate occupancy rates, keeps supplier names and per-room boards",()=>{expect(hotelRoomRates([rates[0]],party)).toBeNull();expect(hotelRoomRates([rates[0],rates[0]],party)).toBeNull();expect(hotelRoomRates([{...rates[0],adultCount:2},rates[1]],party)).toBeNull();expect(hotelHeadline(selected)).toEqual({subtitle:"Standard Room · Family Room",board:undefined})});
+ it("matches exact mapped room and exact property only, static content cannot override price",()=>{const info={id:"h1",hotelDescription:"<b>Sea view property</b>",hotelFacilities:[{name:"Pool"}],hotelImages:[{url:"https://image.test/p.jpg"}],location:{latitude:0,longitude:10},rooms:[{id:11,description:"Correct room",photos:[{url:"https://image.test/r.jpg"}],roomAmenities:[{name:"Wi-Fi"}]},{id:999,description:"Wrong room"}]};const detail=hotelDetails(info,summary)!;expect(detail.hotelContent?.rooms).toEqual([expect.objectContaining({occupancyNumber:1,description:"Correct room",photos:["https://image.test/r.jpg"]})]);expect(detail.hotelContent?.coordinates).toEqual({lat:0,lng:10});expect(detail.hotelContent?.description).toBe("Sea view property");expect(detail.price).toBeUndefined();expect(hotelDetails({...info,id:"wrong"},summary)).toBeNull();expect(hotelDetails({...info,rooms:[info.rooms[0],info.rooms[0]]},summary)?.hotelContent?.rooms).toEqual([])});
+ it("keeps unavailable details unknown and separates included, excluded and uncertain fees",()=>{expect(hotelListing({rating:999,stars:0,main_photo:"http://unsafe"})).toMatchObject({rating:undefined,stars:undefined,image:undefined});expect(hotelFees([{retailRate:{taxesAndFees:[{amount:1,currency:"USD",included:true},{amount:2,currency:"USD",included:false},{amount:3,currency:"USD"},{amount:-10,currency:"USD"}]}}]).map(f=>f.included)).toEqual([true,false,null]);expect(policy([{cancellationPolicies:{refundableTag:"RFN",cancelPolicyInfos:[{amount:20,currency:"wrong"}]}}])[0].tag).toBe("")});
+ it("uses bounded provider pagination, nationality, name, mapped fallback and exact checkout token",async()=>{
+  const hotels=Array.from({length:30},(_,i)=>({id:"h"+(i+1),name:"Grand "+i,stars:4}));
+  const rate=(hotelId:string,offerId:string,price:number)=>({hotelId,roomTypes:[{offerId,offerRetailRate:{amount:price,currency:"USD"},rates}]});
+  upstream.mockResolvedValueOnce({data:hotels}).mockResolvedValueOnce({data:[rate("h1","offer1",120)]}).mockResolvedValueOnce({data:[rate("h2","offer2",130),rate("wrong","bad",1)]});
+  const result=await search(input,"owner");
+  expect(result.hotelPage).toEqual({offset:30,hasMore:true,propertiesChecked:30});expect(result.offers).toHaveLength(2);
+  expect(upstream.mock.calls[0][0]).toContain("hotelName=Grand");expect(upstream.mock.calls[0][0]).toContain("offset=30");
+  expect(upstream.mock.calls[1][1]).toMatchObject({roomMapping:true,guestNationality:"DE",occupancies:[{adults:2,children:[9]},{adults:1,children:[3]}]});expect(upstream.mock.calls[2][1].hotelIds).not.toContain("h1");
+  expect((await readOffer(result.offers[1].token,"owner")).providerOfferId).toBe("offer2");await expect(readOffer(result.offers[1].token,"other")).rejects.toThrow("OFFER_UNAVAILABLE");
+ });
+ it("does not mistake no availability for an integration failure",async()=>{upstream.mockResolvedValueOnce({data:[{id:"h1",name:"One"}]}).mockResolvedValueOnce({data:[]}).mockResolvedValueOnce({data:[]});const r=await search(input,"owner");expect(r.offers).toEqual([]);expect(r.hotelPage?.hasMore).toBe(false)});
+});
+describe("official hotel invoice",()=>{
+ const booking={id:"local",kind:"hotels",status:"CONFIRMED",paymentStatus:"CONFIRMED",providerId:"hotel-booking-1"};
+ it("downloads exact provider PDF through the server and never exposes the API key",async()=>{const fetcher=vi.fn().mockResolvedValue(new Response("%PDF-1.4\n%%EOF",{headers:{"content-type":"application/pdf"}}));vi.stubGlobal("fetch",fetcher);const r=await hotelInvoice(booking);expect(await r.text()).toContain("%PDF");expect(r.headers.get("cache-control")).toBe("private, no-store");expect(r.headers.get("content-disposition")).toContain("attachment");expect(fetcher.mock.calls[0][0].hostname).toBe("api.wlbl.cloud");expect(fetcher.mock.calls[0][0].pathname).toBe("/v1/invoices/hotel-booking-1");expect(fetcher.mock.calls[0][1].redirect).toBe("error");expect([...r.headers].join()).not.toContain("sand_test_only")});
+ it("does not request unconfirmed, unpaid, flight or unsafe IDs",async()=>{const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);for(const wrong of [{status:"BOOKING_PENDING"},{paymentStatus:"VERIFYING"},{kind:"flights"},{providerId:"../wrong"}])await expect(hotelInvoice({...booking,...wrong})).rejects.toThrow("INVOICE_UNAVAILABLE");expect(fetcher).not.toHaveBeenCalled()});
+ it("rejects non-PDF content and oversized responses",async()=>{const fetcher=vi.fn().mockResolvedValueOnce(new Response("<html>error</html>",{headers:{"content-type":"application/pdf"}})).mockResolvedValueOnce(new Response("%PDF-test",{headers:{"content-type":"application/pdf","content-length":String(20*1024*1024)}}));vi.stubGlobal("fetch",fetcher);await expect(hotelInvoice(booking)).rejects.toThrow("INVOICE_UNAVAILABLE");await expect(hotelInvoice(booking)).rejects.toThrow("INVOICE_UNAVAILABLE")});
+});

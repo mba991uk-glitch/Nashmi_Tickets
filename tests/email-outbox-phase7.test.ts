@@ -1,0 +1,25 @@
+import {describe,it,expect,vi,beforeAll,afterAll,beforeEach} from "vitest";
+import {PGlite} from "@electric-sql/pglite";
+import {drizzle} from "drizzle-orm/pglite";
+import {readFileSync} from "node:fs";
+import {randomUUID} from "node:crypto";
+import {eq} from "drizzle-orm";
+import * as schema from "../src/database/schema";
+const mock=vi.hoisted(()=>({db:null as any}));
+vi.mock("@/database/db",()=>({db:()=>mock.db}));
+vi.mock("@/config/env",()=>({config:()=>({RESEND_API_KEY:"test",EMAIL_FROM:"Nashmi <test@example.com>",APP_URL:"https://nashmitickets.com",PII_ENCRYPTION_KEY:"a".repeat(64),sandbox:true})}));
+import {deliverNotification,attemptEmail,RETRY_WINDOW_MS} from "../src/server/email/send";
+import {unseal} from "../src/server/security/session";
+let pg:PGlite,id:string;
+const details={language:"en",contact:{firstName:"Sara",lastName:"Martinez",email:"sample@example.com"}};
+const msg={subject:"Confirmation",text:"Booking accepted",attachments:[{filename:"Nashmi.pdf",content:"JVBERi0="}]};
+beforeAll(async()=>{pg=new PGlite();await pg.exec("CREATE ROLE nashmi_runtime");for(const name of ["0001_init","0004_cancellations","0010_email_outbox"])await pg.exec(readFileSync("migrations/"+name+".sql","utf8"));mock.db=drizzle(pg,{schema})},30000);
+afterAll(async()=>{vi.unstubAllGlobals();await pg.close()});
+beforeEach(async()=>{await pg.exec("TRUNCATE bookings CASCADE");id=randomUUID();await mock.db.insert(schema.bookings).values({id,owner:id,emailHash:id,offerKey:id,kind:"flights",status:"CONFIRMED",paymentStatus:"CONFIRMED",price:"100",currency:"USD",markup:"7",summary:{}})});
+const event=async()=> (await mock.db.select().from(schema.emailEvents).where(eq(schema.emailEvents.key,"confirmation/"+id)))[0];
+describe("durable phase 07 mail outbox",()=>{
+ it("claims once during concurrent calls, persists provider ID, clears encrypted payload only after acceptance",async()=>{const fetcher=vi.fn(async()=>new Response(JSON.stringify({id:"resend-1"})));vi.stubGlobal("fetch",fetcher);await Promise.all([deliverNotification(id,details,"confirmation",msg),deliverNotification(id,details,"confirmation",msg)]);expect(fetcher).toHaveBeenCalledTimes(1);const row=await event();expect(row.status).toBe("SENT");expect(row.providerMessageId).toBe("resend-1");expect(row.encryptedPayload).toBeNull();expect(row.attemptCount).toBe(1);await deliverNotification(id,details,"confirmation",msg);expect(fetcher).toHaveBeenCalledTimes(1)});
+ it("replays immutable encrypted attachment and exact idempotency key after uncertain network failure",async()=>{const fetcher=vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(new Response(JSON.stringify({id:"resend-2"})));vi.stubGlobal("fetch",fetcher);await deliverNotification(id,details,"confirmation",msg);const row=await event();expect(row.status).toBe("NEEDS_RETRY");expect(row.encryptedPayload).not.toContain(details.contact.email);expect((await unseal<any>(row.encryptedPayload)).attachments).toEqual(msg.attachments);await deliverNotification(id,details,"confirmation",{...msg,text:"changed"});expect(fetcher).toHaveBeenCalledTimes(1);await attemptEmail(row.key,new Date(row.nextAttemptAt.getTime()+1));expect(fetcher.mock.calls[0][1].body).toBe(fetcher.mock.calls[1][1].body);expect(fetcher.mock.calls[0][1].headers["Idempotency-Key"]).toBe(fetcher.mock.calls[1][1].headers["Idempotency-Key"]);expect((await event()).status).toBe("SENT")});
+ it("never replays uncertain delivery outside the idempotency window",async()=>{const fetcher=vi.fn().mockRejectedValue(new Error("network"));vi.stubGlobal("fetch",fetcher);await deliverNotification(id,details,"confirmation",msg);const row=await event();await attemptEmail(row.key,new Date(row.firstAttemptAt.getTime()+RETRY_WINDOW_MS+1));expect(fetcher).toHaveBeenCalledTimes(1);expect((await event()).status).toBe("DELIVERY_REVIEW")});
+ it("recovers a crashed sender with a stale lease",async()=>{const fetcher=vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(new Response(JSON.stringify({id:"resend-3"})));vi.stubGlobal("fetch",fetcher);await deliverNotification(id,details,"confirmation",msg);const row=await event();await mock.db.update(schema.emailEvents).set({status:"SENDING",leaseToken:"stale",nextAttemptAt:new Date(0)}).where(eq(schema.emailEvents.key,row.key));await attemptEmail(row.key);expect(fetcher).toHaveBeenCalledTimes(2);expect((await event()).status).toBe("SENT")});
+});

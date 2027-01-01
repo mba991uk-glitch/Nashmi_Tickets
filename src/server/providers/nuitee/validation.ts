@@ -1,0 +1,21 @@
+import {z} from "zod";
+import {HOTEL_MAX_OFFSET,HOTEL_PAGE_SIZE} from "@/shared/hotel";
+import {currencies} from "@/server/pricing/money";
+const date=z.iso.date();
+const future=date.refine(d=>d>=new Date().toISOString().slice(0,10),"DATE_PAST");
+const airport=z.string().regex(/^[A-Z]{3}$/);
+const code=z.string().regex(/^[A-Z]{2}$/);
+const int=(min:number,max:number)=>z.number().int().min(min).max(max);
+const common={currency:z.enum(currencies),language:z.enum(["ar","en"]).default("ar"),date:future};
+export const flightSearch=z.object({...common,kind:z.literal("flights"),origin:airport,destination:airport,returnDate:future.optional(),adults:int(1,6),children:int(0,4).default(0),infants:int(0,4).default(0),cabin:z.enum(["ECONOMY","PREMIUM_ECONOMY","BUSINESS","FIRST"]).default("ECONOMY")}).refine(x=>x.origin!==x.destination&&(!x.returnDate||x.returnDate>=x.date)&&x.infants<=x.adults&&x.adults+x.children+x.infants<=9);
+export const hotelSearch=z.object({...common,kind:z.literal("hotels"),country:code,city:z.string().trim().min(1).max(100).refine(v=>/\p{L}/u.test(v)),checkout:future,adults:int(1,6),rooms:int(1,3),childrenAges:z.array(int(0,17)).max(4).default([]),childRooms:z.array(int(1,3)).max(4).optional(),hotelName:z.string().trim().min(1).max(100).optional(),nationality:code.optional(),offset:int(0,HOTEL_MAX_OFFSET).multipleOf(HOTEL_PAGE_SIZE).optional()}).refine(x=>x.checkout>x.date&&x.adults>=x.rooms&&x.adults+x.childrenAges.length<=12&&(!x.childRooms||x.childRooms.length===x.childrenAges.length&&x.childRooms.every(r=>r<=x.rooms)));
+export const adventureSearch=z.object({...common,kind:z.literal("adventures"),city:z.string().trim().min(2).max(100),adults:int(1,9)});
+export const searchSchema=z.union([flightSearch,hotelSearch,adventureSearch]);
+export type SearchInput=z.infer<typeof searchSchema>;
+const name=z.string().trim().min(1).max(80).regex(/^[\p{L}\p{M} .'-]+$/u);
+export const contactSchema=z.object({firstName:name,lastName:name,email:z.string().trim().email().max(254).transform(v=>v.toLowerCase()),phoneCountryCode:z.string().regex(/^\+\d{1,4}$/),phoneNumber:z.string().regex(/^\d{6,15}$/)});
+export const passengerSchema=z.object({firstName:name,lastName:name,passengerType:int(0,2),birthday:date.refine(d=>d<new Date().toISOString().slice(0,10)),gender:z.enum(["M","F"]),nationality:code,documentType:z.literal("passport").optional(),documentNumber:z.string().regex(/^[A-Z0-9]{4,24}$/).optional(),documentExpiry:future.optional(),documentIssueCountry:code.optional()}).refine(p=>{const fields=[p.documentType,p.documentNumber,p.documentExpiry,p.documentIssueCountry];return fields.every(Boolean)||fields.every(x=>x===undefined)});
+export const guestSchema=z.object({firstName:name,lastName:name,occupancyNumber:int(1,3)});
+export const checkoutSchema=z.object({offerToken:z.string().min(10).max(20000),contact:contactSchema,passengers:z.array(passengerSchema).max(9).default([]),guests:z.array(guestSchema).max(12).default([]),accepted:z.literal(true),language:z.enum(["ar","en"]).default("ar")});
+export type CheckoutInput=z.infer<typeof checkoutSchema>;
+

@@ -1,0 +1,347 @@
+/* Nashmi Tickets — shared brand and colour roles */
+:root{--navy:#141948;--blue:#2f3bab;--gold:#febf02;--mist:#f2f4f7}
+html .nt-storefront,html:not([data-theme]) .nt-storefront{
+ --paper:var(--mist);--white:#fff;--surface:#fff;--field:var(--mist);--ink:#131936;--muted:#59627c;--line:#dce1ed;--green:var(--blue);--accent:var(--blue);--deep:var(--navy);--soft:#e9ecff;--shadow:0 12px 36px #10174812,0 2px 6px #10174806;color-scheme:light;
+ font-family:Inter,"Segoe UI","Noto Sans Arabic",Tahoma,Arial,sans-serif;font-variant-numeric:tabular-nums
+}
+html[data-theme=dark] .nt-storefront{
+ --paper:#090e27;--white:#191f43;--surface:#191f43;--field:#22294e;--ink:#f7f8ff;--muted:#bac2e2;--line:#343c65;--green:#a9b5ff;--accent:#4856d1;--deep:#edf0ff;--soft:#2c3566;--shadow:0 15px 40px #02041530;color-scheme:dark
+}
+.nt-storefront :is(a,button){transition:background-color .16s,color .16s,box-shadow .16s}
+.nt-storefront :focus-visible{outline:3px solid #8896ff;outline-offset:2px}
+.nt-storefront .site-header,.nt-storefront footer{background:var(--navy);color:white;border:0}
+.nt-storefront .nav-wrap{max-width:1220px;padding-block:16px}
+.nt-storefront .jet-brand,.nt-storefront .footer-inner section>.jet-brand{display:inline-flex;align-items:center;gap:9px;font-size:21px;font-weight:800;direction:ltr;letter-spacing:-.75px;white-space:nowrap;color:white;padding:0}
+.jet-brand span span{font-weight:500;color:#d4d9ff}
+.nt-storefront .nav-links:not(.open) a{color:#dfe3ff}
+.nt-storefront .nav-links:not(.open) a:is(.active,:hover){color:var(--gold)}
+.nt-storefront .header-controls :is(.theme-toggle,.currency-select,.language,.menu-toggle){background:#ffffff0b;border:1px solid #ffffff26;color:white}
+.nt-storefront .header-controls select{color:white}
+.nt-storefront .theme-toggle:hover,.nt-storefront .language:hover{background:#ffffff24}
+.nt-storefront .sandbox-notice{background:#20265b;color:#f6e8aa;border:0;font-size:12px;padding:6px 12px;font-weight:500}
+.nt-storefront .sandbox-notice:before{content:"";display:inline-block;background:var(--gold);width:6px;height:6px;border-radius:50%;margin-inline-end:7px;vertical-align:middle}
+.jet-dock{display:none}
+.jet-sky,.jet-results,.jet-banner,.nt-storefront .page-heading,.nt-storefront .modal-header{position:relative;isolation:isolate;background:var(--navy);color:white}
+.jet-sky{height:365px;background:linear-gradient(90deg,transparent 17%,#14194822 44%,#141948df 66%,var(--navy) 77%),url(/sky-nashmi.webp) left 38% / 78% auto no-repeat,var(--navy)}
+html[dir=ltr] .jet-sky{transform:scaleX(-1)}
+html[dir=ltr] .jet-intro{transform:scaleX(-1)}
+.jet-sky:before,.jet-results:before,.jet-banner:before,.nt-storefront .page-heading:before,.nt-storefront .modal-header:before{content:"";position:absolute;inset:0;background:url('/atlas.svg') center right/auto 100% no-repeat;opacity:.18;z-index:-1;pointer-events:none}
+.jet-intro{width:min(1120px,91%);margin:auto;padding-top:68px}
+.jet-intro h1{font-size:clamp(34px,4vw,58px);letter-spacing:-.04em;line-height:1.35}
+:lang(ar) .jet-intro h1{letter-spacing:normal}
+.jet-intro p{font-size:18px;color:#eaebff;margin-top:8px}
+.jet-intro h1:before{content:"";display:block;width:40px;height:5px;border-radius:6px;background:var(--gold);margin-bottom:14px}
+.nt-storefront .jet-search{max-width:1160px;margin-top:-112px}
+.nt-storefront .jet-search .nt-search-card{padding:10px 28px 28px;border:0;border-radius:24px;box-shadow:0 18px 40px #0f164216}
+.jet-search .service-tabs{margin-bottom:18px;gap:0}
+.jet-search .tab{padding:14px 0 18px;font-size:17px;gap:9px}
+.jet-search .tab.active:after{background:var(--green);inset-inline:25%;height:3px}
+.jet-search .nt-search-form{display:block}
+.jet-fields{border:none;min-width:0;margin:0;padding:0;display:grid;grid-template-columns:1.22fr 1fr;gap:14px}
+.jet-fields .nt-trip-types button{border:0;font-size:14px;padding:11px 22px}
+.jet-fields .nt-trip-types button:not(.current){color:var(--muted)}
+.jet-fields .nt-route,.jet-fields .nt-dates,.jet-fields .nt-party-row{gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));position:relative}
+.jet-fields .nt-dates.single{grid-template-columns:1fr}
+.jet-fields .location-field,.jet-fields .nt-field{background:var(--field);border-radius:13px;border:1px solid transparent;gap:0;min-height:75px;justify-content:center}
+.jet-fields :is(.location-field,.nt-field):focus-within{border-color:var(--green)}
+.jet-fields :is(.location-field,.nt-field)>label{position:absolute;inset-inline-start:14px;top:11px;font-size:12px;font-weight:500;pointer-events:none;padding:0;line-height:18px}
+.jet-fields .flight-route .location-field>label{inset-inline-start:83px}
+.jet-search .jet-fields :is(.location-trigger,.nt-date-trigger,.nt-select-button,.nt-select-wrap){height:100%;min-height:73px;padding:28px 14px 7px;border:0;background:transparent;gap:4px;font-size:15px;font-weight:700;line-height:1.3}
+.jet-fields .nt-select-wrap select{position:absolute;inset:0;padding:22px 14px 0;padding-inline-end:32px;font-size:15px;font-weight:700}
+.jet-fields .nt-select-wrap svg,.jet-fields .nt-date-trigger svg,.jet-fields .nt-select-button svg{position:absolute;top:13px;inset-inline-end:12px;width:17px;height:17px;color:var(--green)}
+.jet-fields .nt-date-trigger small{display:none}
+.jet-fields .nt-date-trigger b{font-size:15px}
+.jet-fields .location-trigger>span{min-width:0}
+.jet-fields .location-trigger b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jet-fields .flight-route .location-trigger{padding-inline-start:83px;padding-inline-end:25px}
+.jet-fields .flight-route .location-trigger>svg:last-child{display:none}
+.jet-fields .flight-route .location-trigger>svg:first-child{position:absolute;inset-inline-start:25px;top:11px;display:block;width:18px;height:18px;color:var(--green);transform:rotate(25deg)}
+.jet-fields .flight-route .location-field:last-child svg:first-child{transform:rotate(70deg)}
+.jet-fields .flight-route .location-trigger small{position:absolute;left:0;bottom:12px;text-align:center;width:68px;font-size:19px;color:var(--ink);font-weight:800}
+.jet-fields .flight-route .location-trigger:after{content:"";position:absolute;inset-inline-start:68px;top:16%;bottom:16%;border-inline-end:1px solid var(--line)}
+.jet-fields .flight-route .swap{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);background:var(--accent);border:3px solid var(--surface);color:white;width:41px;height:41px;margin:0;z-index:3}
+.jet-fields .flight-route .swap svg{width:18px}
+.jet-search .nt-search-button,.nt-storefront .primary{border-radius:50px;background:var(--accent);color:white;font-size:15px;min-height:46px}
+.jet-search .nt-search-button{align-self:center;justify-self:end;width:100%;font-size:18px;min-height:56px}
+.nt-storefront :is(.primary,.nt-search-button):hover{background:#243099;color:white;box-shadow:0 4px 14px #2f3bab24}
+.jet-more{width:min(1120px,calc(100% - 40px));margin:28px auto 0;padding-bottom:48px;display:grid;gap:19px}
+.jet-banner{border-radius:18px;display:flex;align-items:center;gap:18px;padding:24px 28px;overflow:hidden;background:linear-gradient(105deg,#303eab,var(--navy) 62%)}
+.jet-banner>span{display:grid;place-items:center;width:52px;height:52px;background:var(--gold);color:var(--navy);border-radius:16px}
+.jet-banner h2{font-size:19px}
+.jet-banner p{color:#e0e5ff;font-size:14px}
+.jet-banner>svg,.jet-services .jet-service-card>svg:last-child{margin-inline-start:auto}
+[dir=rtl] :is(.jet-banner,.jet-services .jet-service-card)>svg:last-child{transform:scaleX(-1)}
+.jet-services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:15px;align-items:stretch}
+/* Original panoramic photography, decorative only. Text remains live and localized. */
+.jet-services .jet-service-card{display:flex;align-items:center;text-align:start;padding:18px 22px;gap:12px;min-width:0;min-height:100px;box-sizing:border-box;background:var(--navy);color:#fff;border-radius:17px;border:1px solid #141948;position:relative;isolation:isolate;overflow:hidden}
+.jet-service-card[data-service="bookings"]{--service-photo:url('/sky-nashmi.webp')}
+.jet-service-card[data-service="flights"]{--service-photo:url('/cards/flights.webp')}
+.jet-service-card[data-service="hotels"]{--service-photo:url('/cards/hotels.webp')}
+.jet-service-card[data-service="adventures"]{--service-photo:url('/cards/adventures.webp')}
+.jet-services .jet-service-card::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(90deg,rgba(20,25,72,.12) 0%,rgba(20,25,72,.25) 30%,rgba(20,25,72,.90) 70%,#141948 100%),var(--service-photo);background-position:center 55%;background-size:cover;background-repeat:no-repeat}
+[dir=ltr] .jet-service-card::before{transform:scaleX(-1)}
+@media(hover:hover) and (pointer:fine){.jet-services .jet-service-card:hover{border-color:var(--gold)}}
+.jet-services .jet-service-icon{display:grid;place-items:center;flex-shrink:0;width:40px;height:40px;border-radius:12px;background:var(--gold);color:var(--navy)}
+.jet-services .jet-service-card>div{min-width:0}
+.jet-services .jet-service-card>div>:is(h2,b){display:block;color:white;font-size:16px;font-weight:700;line-height:1.45;margin:0}
+.jet-services .jet-service-card>svg:last-child{color:white;flex-shrink:0;filter:drop-shadow(0 1px 3px #141948)}
+.jet-services p{color:#f1f3ff;font-size:13px;line-height:1.45;text-shadow:0 1px 2px #141948}
+.jet-note{color:var(--muted);font-size:13px}
+.jet-note{text-align:center}
+
+/* Fare inventory */
+.jet-results{min-height:75vh;padding:26px 18px 62px;background:linear-gradient(180deg,var(--navy),#1b2259 65%,var(--navy))}
+.jet-results:before{height:300px;background-position:center;opacity:.24}
+.jet-results-inner{max-width:1080px;margin:auto}
+.jet-tools,.jet-ticket header,.jet-ticket-foot,.jet-policy{display:flex;align-items:center;gap:10px}
+.jet-tools{justify-content:space-between}
+.jet-tools :is(h1,h2){font-size:20px;text-align:center}
+.jet-tools button,.jet-chips button,.jet-filter fieldset button{font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:48px;border:1px solid #ffffff25;background:#ffffff0c;padding:9px 14px;min-height:38px;white-space:nowrap}
+[dir=rtl] .jet-tools button:first-child svg{transform:rotate(180deg)}
+.jet-route{margin:23px auto 4px;display:flex;align-items:center;justify-content:center;gap:24px;max-width:440px;font-size:36px;font-weight:700}
+.jet-course{flex:1;display:grid;align-content:center;gap:7px;min-width:50px;text-align:center;font-size:14px}
+.jet-course i{display:flex;align-items:center;position:relative;height:10px}
+.jet-course i:before{content:"";flex:1;border-top:1px dashed currentColor;opacity:.45}
+.jet-course i:after{content:"";height:7px;width:7px;border-radius:50%;background:#a7ade2}
+.jet-course svg{transform:rotate(45deg);position:absolute;left:0}
+.jet-results-inner>p{text-align:center;color:#d5dafa;font-size:14px}
+.jet-chips{display:flex;gap:7px;flex-wrap:wrap;margin:23px auto 18px;justify-content:center}
+.jet-chips button[aria-pressed=true],.jet-tools button:hover{background:#4655d2;border-color:#6370ee;color:white}
+.jet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.jet-ticket{background:var(--surface);color:var(--ink);border-radius:16px;overflow:hidden}
+.jet-ticket-body{padding:21px 23px 15px}
+.jet-ticket header{margin-bottom:16px}
+.jet-ticket header>span{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;background:var(--soft);color:var(--green);border-radius:50%}
+.jet-ticket h3{font-size:16px;line-height:1.35}
+.jet-ticket header small{font-weight:700;font-size:11px;background:#dff9e7;color:#126437;border-radius:6px;padding:4px 8px;margin-inline-start:auto;white-space:nowrap}
+.jet-leg{display:flex;gap:18px;align-items:center;justify-content:space-between}
+.jet-leg+.jet-leg{margin-top:13px;border-top:1px solid var(--line);padding-top:13px}
+.jet-leg>div:not(.jet-course){display:grid;gap:2px}
+.jet-leg>div:last-child{text-align:right}
+.jet-leg b{font-size:23px;letter-spacing:-.03em}
+.jet-leg small,.jet-policy,.jet-ticket-foot small,.jet-stay p{color:var(--muted);font-size:13px}
+.jet-leg .jet-course{max-width:47%;color:var(--green)}
+.jet-policy{margin-top:16px;gap:6px;font-size:12px}
+.jet-ticket-foot{border-top:1px dashed var(--line);justify-content:space-between;padding:15px 23px;position:relative}
+.jet-ticket-foot:after,.jet-ticket-foot:before{position:absolute;content:"";background:#171f52;width:20px;height:20px;border-radius:50%;top:-10px;left:-10px}
+.jet-ticket-foot:after{left:auto;right:-10px}
+.jet-ticket-foot b{display:block;color:var(--green);font-size:20px}
+.jet-stay>img{width:100%;height:220px;object-fit:cover}
+.jet-stars{color:#c17d07;letter-spacing:2px}
+.jet-filter{border:0;border-radius:22px;background:var(--surface);color:var(--ink);max-height:90dvh;width:min(450px,94vw);padding:20px;box-shadow:var(--shadow)}
+.jet-filter::backdrop{background:#090c2bc9}
+.jet-filter label,.jet-filter fieldset{display:block;background:var(--field);margin:18px 0;padding:16px;border:0;border-radius:14px;font-weight:bold;font-size:14px}
+.jet-filter legend{padding:0 6px}
+.jet-filter input{width:100%;margin-top:15px;accent-color:var(--green)}
+.jet-filter label b{float:inline-end;color:var(--green)}
+.jet-filter button:not(.primary){border-color:var(--line);background:var(--field)}
+.jet-filter fieldset button{margin:3px;padding:7px 10px;font-size:12px;background:var(--surface)}
+.jet-filter button[aria-pressed=true]{background:var(--accent);color:white}
+body:has(.jet-filter[open]){overflow:hidden}
+/* Trip management and checkout */
+.nt-storefront .page-heading,.nt-storefront .modal-header{padding:26px;border-radius:19px;margin-bottom:20px;background:linear-gradient(110deg,#29347f,var(--navy))}
+.nt-storefront .page-heading h1,.nt-storefront .modal-header h2{color:white}
+.nt-storefront .page-heading p,.nt-storefront .modal-header p{color:#dbe0ff}
+.nt-storefront .page-heading>svg{color:var(--gold)}
+.nt-storefront .modal-header button{background:#ffffff17;border-radius:50%;color:white}
+.nt-storefront .content-page{max-width:1000px;padding-top:24px}
+.nt-storefront :is(.booking-card,.login-card,.info-card){border:1px solid var(--line);border-radius:18px;box-shadow:0 5px 16px #14194808}
+.nt-storefront .booking-card{border-inline-start:5px solid var(--accent)}
+.jet-book-route{display:inline-block;letter-spacing:.03em;color:var(--green)}
+.nt-storefront .booking-actions strong{color:var(--green)}
+.nt-storefront :is(.secondary,.danger){border-radius:36px}
+.nt-storefront .form-field :is(input,select),.nt-storefront .checkout-modal fieldset{border-radius:12px}
+.nt-storefront .checkout-modal{padding:22px}
+.nt-storefront .checkout-modal .modal-header{margin:-22px -22px 0;border-radius:0}
+.nt-storefront .itinerary-group,.nt-storefront .checkout-summary{border-radius:15px;border:1px solid var(--line);background:var(--field)}
+.nt-storefront .itinerary-summary{border-bottom:1px dashed var(--line);padding-bottom:14px}
+.nt-storefront .checkout-steps .done span{background:var(--soft)}
+.nt-storefront .modal-backdrop{background:#080b29b8}
+.nt-storefront .checkout-modal .form-grid{row-gap:16px}
+.nt-storefront .booking-card:has(.cancel-progress){border-inline-start-color:#d7a421}
+.nt-storefront footer{margin:0;padding-top:44px}
+.ad-sidebar .ad-brand img{border-radius:11px}
+.ad-root .ad-card,.ad-root .ad-panel,.ad-login .ad-login-panel{border-radius:17px}
+@media(min-width:761px) and (max-width:960px){
+ .jet-fields{grid-template-columns:1fr 1fr}
+ .jet-fields .nt-route{grid-column:1/-1}
+ .jet-search .nt-search-form .nt-party-row{grid-column:auto}
+ .jet-search .nt-search-form .nt-search-button{grid-column:1/-1}
+ .jet-sky{height:325px;background-size:auto,cover}
+ .jet-intro{padding-top:46px}
+ .jet-services .jet-service-card{gap:10px;padding:15px}
+ .jet-ticket-foot .primary{font-size:13px;padding:12px}
+}
+@media(max-width:760px){
+ .nt-storefront .nav-wrap{padding:12px 14px;gap:6px}
+ .nt-storefront .nav-wrap .jet-brand{font-size:16px;gap:6px}
+ .jet-brand img{width:32px;height:32px}
+ .nt-storefront .header-controls{gap:4px}
+ .nt-storefront .sandbox-notice{font-size:10px;padding:5px 6px}
+ .nt-storefront .header-controls .language{font-size:11px}
+ .nt-storefront .nav-links.open{padding:10px 20px 14px;border-radius:0 0 18px 18px}
+ .jet-sky{background:var(--navy);height:193px;border-radius:0 0 25px 25px;overflow:hidden}
+ .jet-sky:before{opacity:.33}
+ .jet-intro{padding-top:17px;width:calc(100% - 34px)}
+ .jet-intro h1{font-size:24px}
+ .jet-intro p,.jet-intro h1:before{display:none}
+ .nt-storefront .jet-search{margin-top:-125px;padding:0 14px}
+ .nt-storefront .jet-search .nt-search-card{padding:4px 15px 17px;border-radius:21px}
+ .jet-search .service-tabs{margin-bottom:12px;gap:0}
+ .jet-search .tab{font-size:14px;gap:5px;padding:13px 0}
+ .jet-search .tab svg{width:18px;height:18px}
+ .jet-search .tab.active:after{inset-inline:11%}
+ .jet-fields{grid-template-columns:minmax(0,1fr);gap:10px}
+ .jet-fields .nt-trip-types{margin:0 0 2px;gap:7px}
+ .jet-fields .nt-trip-types button{flex:1;font-size:13px;padding:10px 5px}
+ .jet-fields .nt-route{grid-template-columns:minmax(0,1fr);gap:9px}
+ .jet-fields :is(.location-field,.nt-field){min-height:61px;border-radius:11px}
+ .jet-search .jet-fields :is(.location-trigger,.nt-date-trigger,.nt-select-button,.nt-select-wrap){min-height:59px;font-size:14px;padding:24px 11px 6px}
+ .jet-search .jet-fields .flight-route .location-trigger{min-height:65px;padding-inline:80px 55px}
+ .jet-search .jet-fields .flight-route .location-trigger b{font-size:15px}
+ .jet-fields .flight-route .location-field>label{inset-inline-start:80px}
+ .jet-fields :is(.location-field,.nt-field)>label{font-size:12px;top:8px;inset-inline-start:11px}
+ .jet-fields .nt-date-trigger b,.jet-fields .nt-select-wrap select,.jet-fields .nt-select-button{font-size:13px}
+ .jet-fields .nt-date-trigger b{white-space:nowrap}
+ .jet-fields .nt-select-wrap select{padding-inline-start:11px}
+ .jet-fields .nt-select-wrap svg,.jet-fields .nt-date-trigger svg,.jet-fields .nt-select-button svg{width:15px;height:15px;top:9px;inset-inline-end:9px}
+ .jet-fields .flight-route .swap{inset:auto;top:50%;inset-inline-end:14px;transform:translateY(-50%) rotate(90deg)}
+ .jet-search .nt-search-button{font-size:16px;min-height:49px;margin-top:3px;padding:12px}
+ .jet-search .nt-search-button svg{width:19px}
+ .jet-search .nt-traveler-pop{width:auto}
+ .jet-more{width:calc(100% - 28px);margin-top:15px;gap:14px;padding-bottom:24px}
+ .jet-banner{padding:19px 16px;gap:10px;border-radius:15px;background:linear-gradient(90deg,#14194844,#141948ec 68%),url(/sky-nashmi.webp) 0 45%/cover}
+ [dir=ltr] .jet-banner{background-image:linear-gradient(90deg,#141948ef 32%,#14194844),url(/sky-nashmi.webp)}
+ .jet-banner>span{width:37px;height:37px;border-radius:11px;flex-shrink:0}
+ .jet-banner h2{font-size:16px}
+ .jet-banner p{font-size:12px}
+ .jet-services{grid-template-columns:1fr;gap:8px}
+ .jet-services .jet-service-card{padding:14px 16px;font-size:14px;gap:10px;min-height:86px}
+ .jet-services .jet-service-icon{width:37px;height:37px;border-radius:11px}
+ .jet-services .jet-service-card>div>:is(h2,b){font-size:14px}
+ .jet-services p{font-size:12px}
+ .jet-dock{display:flex;position:fixed;inset:auto 0 0;z-index:16;background:var(--surface);border-top:1px solid var(--line);border-radius:19px 19px 0 0;box-shadow:0 -7px 24px #1419480d;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+ .jet-dock a{display:grid;justify-items:center;gap:4px;color:var(--muted);flex:1;font-size:11px;font-weight:600;min-height:43px;align-content:center}
+ .jet-dock [aria-current]{color:var(--green);font-weight:800}
+ .jet-dock [aria-current] svg{stroke-width:2.6px}
+ .nt-storefront:has(:is(.modal-backdrop,.nt-calendar-overlay,.nt-traveler-pop,.location-popup,.payment-section,.jet-filter[open])) .jet-dock{display:none}
+ .nt-storefront footer{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+ .jet-grid{grid-template-columns:minmax(0,1fr);gap:13px}
+ .jet-results{padding:15px 14px 40px}
+ .jet-route{font-size:29px;gap:16px;margin-top:22px}
+ .jet-tools :is(h1,h2){font-size:15px}
+ .jet-tools button{font-size:11px;padding:7px 9px;gap:4px}
+ .jet-chips{margin:15px auto;gap:5px}
+ .jet-chips button{font-size:11px;padding:8px}
+ .jet-ticket-body{padding:15px 16px 12px}
+ .jet-ticket-foot{padding:12px 16px}
+ .jet-ticket h3{font-size:14px}
+ .jet-ticket-foot b{font-size:17px}
+ .jet-ticket-foot .primary{font-size:13px;min-height:40px;padding:10px 13px}
+ .jet-leg b{font-size:20px}
+ .jet-leg small,.jet-policy{font-size:11px}
+ .nt-storefront .page-heading{padding:21px}
+ .nt-storefront .page-heading h1{font-size:26px}
+ .nt-storefront .page-heading p{font-size:14px}
+ .nt-storefront .checkout-modal{padding:15px}
+ .nt-storefront .checkout-modal .modal-header{margin:-15px -15px 0;padding:18px}
+ .nt-storefront .modal-header h2{font-size:19px}
+ .nt-storefront .modal-backdrop{padding:0}
+ .nt-storefront .checkout-modal{max-height:100dvh;border:0;border-radius:0;min-height:100dvh}
+}
+@media(max-width:385px){
+ .nt-storefront .nav-wrap{padding-inline:9px}
+ .nt-storefront .nav-wrap .jet-brand{font-size:14px}
+ .nt-storefront .nav-wrap .jet-brand img{width:26px;height:26px}
+ .jet-fields .nt-date-trigger b,.jet-fields .nt-select-button,.jet-fields .nt-select-wrap select{font-size:12px}
+ .jet-fields .nt-date-trigger svg{display:none}
+ .jet-search .tab{font-size:12px;gap:3px}
+ .jet-search .tab svg{width:16px}
+ .jet-tools button svg{display:none}
+ .jet-ticket-foot{flex-wrap:wrap}
+}
+@media(max-width:355px){.nt-storefront .nav-wrap .jet-brand span span{display:none}.jet-search .nt-search-card{padding-inline:10px}}
+@media(prefers-reduced-motion:reduce){.nt-storefront *{transition:none!important;animation-duration:.01ms!important}}
+
+.nt-storefront .jet-fields .flight-route .location-trigger small{direction:ltr}
+.nt-storefront .jet-fields .flight-route .location-trigger>span{display:block;text-align:start}
+.jet-fields .flight-route .location-trigger b{display:block}
+.jet-fields .nt-traveler-pop select{color:var(--ink);background:var(--surface)}
+.nt-storefront .jet-results .empty{color:var(--ink)}
+.jet-ticket-foot .primary{white-space:normal}
+.jet-results .jet-filter .jet-chips button{color:var(--ink)}
+.jet-results .jet-filter .jet-chips button[aria-pressed=true]{color:white}
+@media(min-width:761px){.jet-search .nt-search-form .nt-party-row{align-self:stretch}}
+
+[dir=rtl] .jet-fields .flight-route .location-trigger small{left:auto;right:0}
+.nt-storefront .jet-fields .flight-route .location-field:last-child .location-trigger{padding-inline-start:90px}
+.jet-fields .flight-route .location-field:last-child .location-trigger small{margin-inline:9px}
+.jet-fields .flight-route .location-field:last-child .location-trigger:after{inset-inline-start:77px}
+.jet-fields .flight-route .location-field:last-child>label{inset-inline-start:90px}
+.jet-fields .flight-route .location-field:last-child .location-trigger>svg:first-child{inset-inline-start:34px}
+.jet-bags{font-size:12px;line-height:1.55;display:flex;align-items:center;gap:6px;color:var(--muted);margin-top:14px}
+.jet-bags+.jet-policy{margin-top:5px}
+.jet-rooms{border-top:1px solid var(--line);font-size:14px}
+.jet-rooms summary{color:var(--green);font-weight:700;cursor:pointer;padding:15px 20px;background:var(--soft)}
+.jet-rooms>div{padding:16px 20px;border-top:1px dashed var(--line)}
+.jet-rooms>div>div{display:flex;justify-content:space-between;align-items:center;margin-top:8px;color:var(--green)}
+.jet-rooms small{display:block;color:var(--muted)}
+.jet-ticket{outline:1px solid #ffffff20}
+.jet-welcome{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;text-align:center;padding:12dvh 24px max(8dvh,env(safe-area-inset-bottom));background:linear-gradient(#ecf1ffed,#eef1ffb3 30%,#657bed11 60%,#1419484d),url(/sky-nashmi.webp) 50% 50%/cover;color:var(--navy)}
+.jet-welcome h1{max-width:330px;font-size:clamp(29px,5vh,44px);line-height:1.25;margin-top:24px}
+.jet-welcome .primary{margin-top:auto;width:min(330px,100%);font-size:18px;background:var(--blue)}
+.nt-storefront:has(.jet-welcome)>:not(.jet-welcome){display:none}
+.gate .jet-brand{display:flex;direction:ltr;align-items:center;justify-content:center;gap:10px;font-size:21px;font-weight:bold;margin-bottom:20px}
+.gate .jet-brand span span{color:var(--blue)}
+.nt-storefront .header-controls :is(select,button){line-height:1.35}
+@media(min-width:761px) and (max-width:980px){
+ .nt-storefront .menu-toggle{display:grid;place-items:center;min-width:40px}
+ .nt-storefront .nav-links{display:none;position:absolute;inset-inline:0;top:100%;padding:20px;box-shadow:var(--shadow)}
+ .nt-storefront .nav-links.open{display:grid}
+}
+@media(max-width:760px){
+ .nt-storefront .jet-fields .flight-route .location-field:last-child .location-trigger{padding-inline-start:80px}
+ .jet-fields .flight-route .location-field:last-child .location-trigger small{margin:0}
+ .jet-fields .flight-route .location-field:last-child .location-trigger:after{inset-inline-start:68px}
+ .jet-fields .flight-route .location-field:last-child>label{inset-inline-start:80px}
+ .jet-fields .flight-route .location-field:last-child .location-trigger>svg:first-child{inset-inline-start:25px}
+ .jet-bags{font-size:11px}
+ .jet-fields .nt-traveler-pop{width:auto}
+ .nt-storefront .header-controls .currency-select{position:relative}
+ .nt-storefront .header-controls .currency-select select{width:3.1em}
+ .nt-storefront .header-controls .language{padding-inline:6px}
+ .nt-storefront .jet-fields .nt-date-trigger{padding-inline-end:5px}
+ .jet-fields .nt-field.nt-travelers .nt-select-button{white-space:nowrap;overflow:hidden}
+ .nt-storefront .jet-ticket-foot{flex-wrap:wrap}
+}
+
+/* Install action: normal document flow, no changes to the booking UI. */
+.nt-install-app{max-width:1070px;margin:0 auto;padding:0 12px 10px;text-align:center}
+.nt-install-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 18px;border:1px solid var(--line);border-radius:100px;background:var(--surface);color:var(--green);font-size:14px;font-weight:700}
+.nt-install-help{margin:8px auto 0;padding:12px;max-width:440px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:start;font-size:13px;color:var(--ink)}
+.nt-install-help p+p{margin-top:5px}
+
+/* Hotel phase 04 — use the existing travel identity and responsive layout. */
+.hotel-search-options,.hotel-filter-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hotel-search-options label,.hotel-filter-fields label{min-width:0;display:grid;gap:7px}
+.hotel-search-options input,.hotel-search-options select,.hotel-filter-fields select{width:100%;min-width:0;max-width:100%;font:inherit;color:inherit;background:var(--field,var(--surface,#fff));border:1px solid var(--line,#d4dce4);border-radius:10px;padding:12px}
+.hotel-occupancy-summary,.hotel-arrival-times,.hotel-room-facts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hotel-occupancy-summary span,.hotel-room-facts span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#d4dce4);padding:7px 10px;border-radius:8px;font-size:.85rem;overflow-wrap:anywhere}
+.hotel-pagination{margin:24px auto;text-align:center;display:grid;gap:12px}
+.hotel-pagination>div{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+.hotel-pagination p{margin:0;font-size:.9rem}
+.hotel-room-breakdown{display:grid;gap:10px;margin-block:12px;min-width:0}
+.hotel-mapped-room,.hotel-important{padding:14px;border:1px solid var(--line,#d4dce4);border-radius:12px;min-width:0}
+.hotel-mapped-room h4,.hotel-important h4{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;overflow-wrap:anywhere}
+.hotel-mapped-room p,.hotel-important p,.hotel-property-description{white-space:pre-line;overflow-wrap:anywhere;margin:8px 0;line-height:1.55}
+.hotel-mapped-room p{display:block}
+.hotel-room-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hotel-room-photos img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:9px}
+.hotel-room-photos img[hidden]{display:none}
+.hotel-map-link{display:inline-flex!important;align-items:center;gap:8px;margin-block:10px;max-width:100%;white-space:normal}
+.hotel-arrival-times{padding:12px;justify-content:space-between;font-size:.88rem}
+.hotel-invoice-action{display:grid;justify-items:start;gap:8px;margin-block:12px}
+@media(max-width:480px){.hotel-search-options,.hotel-filter-fields{grid-template-columns:1fr}.hotel-room-photos{grid-template-columns:1fr}.hotel-pagination button{font-size:.85rem}}
+.booking-document-list{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;margin-block:8px}
+.booking-document-list .hotel-invoice-action{margin-block:0;max-width:100%}
+.booking-document-list button{white-space:normal;text-align:start}

@@ -1,0 +1,998 @@
+/* Approved public travel UI. No styles target admin, checkout or booking logic. */
+.nt-storefront .header-controls :is(.theme-toggle,.currency-select,.language) {
+ width:40px;height:40px;min-width:40px;min-height:40px;flex:0 0 40px;
+ display:grid;place-items:center;padding:0;border-radius:50%;font-weight:750;font-size:12px;
+}
+.nt-storefront .header-controls .currency-select select {
+ width:100%;height:100%;padding:0 2px;text-align:center;text-align-last:center;
+ font-size:12px;cursor:pointer;border-radius:50%;
+}
+.nt-storefront .header-controls .language{letter-spacing:.03em}
+.nt-storefront .jet-search .service-tabs .tab svg{color:var(--gold);flex-shrink:0}
+.nt-storefront .jet-fields .flight-route .location-trigger>svg:first-child{color:var(--gold)}
+.nt-search-perforation{display:none}
+.nt-field-label{display:flex;align-items:center;gap:4px}
+.nt-field-label>svg{color:var(--gold);flex-shrink:0}
+.jet-fields .nt-dates .nt-date-trigger>svg{display:none}
+.footer-mobile-title{display:none}
+.footer-group-links a{display:block;font-size:13px;color:#a9b5da;padding:5px 0}
+.footer-group-links a:hover{color:white}
+.footer-brand small svg{color:var(--gold)}
+
+/* Real panoramic imagery already used by the service cards; live headings remain text. */
+.jet-sky[data-kind=flights]{--hero-photo:url('/cards/flights.webp')}
+.jet-sky[data-kind=hotels]{--hero-photo:url('/cards/hotels.webp')}
+.jet-sky:is([data-kind=flights],[data-kind=hotels]){
+ background:linear-gradient(90deg,transparent 5%,#14194822 38%,#141948d6 63%,var(--navy) 90%),var(--hero-photo) left center/cover no-repeat,var(--navy);
+}
+.jet-sky:is([data-kind=flights],[data-kind=hotels])::before{display:none}
+@media(min-width:761px){
+ .jet-fields .nt-date-trigger,.jet-fields .nt-select-button{padding-inline-end:12px}
+}
+
+@media(max-width:760px){
+ .nt-storefront .nav-wrap{gap:6px;padding-inline:12px}
+ .nt-storefront .header-controls{gap:5px;flex-shrink:0}
+ .nt-storefront .header-controls :is(.theme-toggle,.currency-select,.language,.menu-toggle){
+  width:36px;height:36px;min-width:36px;min-height:36px;flex:0 0 36px;
+ }
+ .nt-storefront .header-controls .currency-select select{width:100%;font-size:11px}
+ .nt-storefront .header-controls .language{font-size:11px}
+ .nt-storefront .header-controls .menu-toggle{padding:0}
+ .nt-storefront .header-controls .theme-toggle{padding:0}
+ .nt-storefront .nav-wrap .jet-brand{font-size:15px;gap:5px;min-width:0}
+ .nt-storefront .nav-wrap .jet-brand img{width:29px;height:29px;flex-shrink:0}
+ .nt-storefront .jet-sky:is([data-kind=flights],[data-kind=hotels]){
+  height:clamp(246px,calc(40vw + 118px),425px);
+  background:linear-gradient(90deg,transparent 19%,#14194818 38%,#141948b5 65%,#141948 96%),linear-gradient(180deg,transparent 72%,#141948 100%) left top/100% 40vw no-repeat,var(--hero-photo) left top/120% auto no-repeat,var(--navy);
+ }
+ .nt-storefront .jet-sky:is([data-kind=flights],[data-kind=hotels]) .jet-intro{padding-top:34px}
+ .nt-storefront .jet-sky:is([data-kind=flights],[data-kind=hotels]) .jet-intro h1{max-width:49%;margin-inline-start:0;margin-inline-end:auto;text-shadow:0 2px 6px #101436bb}
+ .nt-storefront .jet-sky:is([data-kind=flights],[data-kind=hotels]) + .jet-search{margin-top:-100px}
+ .nt-storefront .jet-search .nt-search-card{--search-inset:15px;padding-inline:var(--search-inset)}
+ .nt-storefront .jet-fields{gap:10px}
+ .nt-storefront .jet-fields .nt-route{
+  grid-template-columns:minmax(0,1fr);gap:0;align-items:stretch;
+  background:var(--field);border:1px solid var(--line);border-radius:15px;
+ }
+ /* Preserve full clickable rows and existing pickers; only their presentation changes. */
+ .nt-storefront .jet-fields .nt-route .location-field{
+  min-height:74px;border:0;border-radius:0;background:transparent;
+ }
+ .nt-storefront .jet-fields .nt-route .location-field:first-child{border-radius:14px 14px 0 0}
+ .nt-storefront .jet-fields .nt-route .location-field:last-child{
+  border-top:1px solid var(--line);border-radius:0 0 14px 14px;
+ }
+ .nt-storefront .jet-fields .nt-route .location-field>label{
+  inset-inline-start:46px;top:11px;font-size:12px;line-height:16px;
+ }
+ .nt-storefront .jet-search .jet-fields .nt-route .location-trigger{
+  position:relative;min-height:72px;padding:27px 13px 10px;
+  padding-inline-start:46px;padding-inline-end:98px;border-radius:inherit;
+ }
+ .nt-storefront .jet-fields .nt-route .location-trigger>svg:first-child{
+  display:block;position:absolute;inset-inline-start:13px;top:50%;
+  width:24px;height:24px;color:var(--gold);transform:translateY(-50%);
+ }
+ .nt-storefront .jet-fields .flight-route .location-field:last-child .location-trigger>svg:first-child{transform:translateY(-50%) rotate(70deg)}
+ .nt-storefront .jet-fields .nt-route .location-trigger>span{display:block;flex:1;min-width:0;text-align:start}
+ .nt-storefront .jet-fields .nt-route .location-trigger b{
+  display:block;font-size:15px;font-weight:750;line-height:1.35;max-width:100%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ }
+ .nt-storefront .jet-fields .nt-route .location-trigger small{
+  position:absolute;inset:auto;inset-inline-end:13px;top:50%;bottom:auto;
+  transform:translateY(-50%);width:73px;max-width:73px;margin:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-align:center;line-height:1.3;font-size:13px;color:var(--muted);
+ }
+ .nt-storefront .jet-fields .flight-route .location-trigger small{
+  font-size:23px;font-weight:850;color:var(--ink);direction:ltr;
+ }
+ .nt-storefront .jet-fields .flight-route .location-trigger::after{
+  inset:auto;inset-inline-end:95px;top:18%;bottom:18%;border-inline-end:1px solid var(--line);
+ }
+ .nt-storefront .jet-fields .nt-route:not(.flight-route) .location-trigger{
+  padding-inline-end:104px;
+ }
+ .nt-storefront .jet-fields .nt-route:not(.flight-route) .location-trigger small{
+  inset-inline-end:29px;width:66px;max-width:66px;text-align:start;
+ }
+ .nt-storefront .jet-fields .nt-route:not(.flight-route) .location-trigger>svg:last-child{
+  position:absolute;inset-inline-end:11px;top:50%;transform:translateY(-50%);
+  color:var(--green);width:15px;height:15px;
+ }
+ .nt-storefront .jet-fields .flight-route .swap{
+  inset:auto;top:50%;inset-inline-end:31px;transform:translateY(-50%) rotate(90deg);
+  width:36px;height:36px;border:2px solid var(--surface);z-index:3;
+ }
+ /* Ticket perforation: symmetric recesses at the outer white card edges, not in the route. */
+ .nt-storefront .nt-search-perforation{
+  display:block;position:relative;margin-inline:calc(-1 * var(--search-inset));
+  height:14px;min-height:14px;pointer-events:none;
+  background:repeating-linear-gradient(90deg,var(--line) 0 5px,transparent 5px 10px) center/ calc(100% - 24px) 1px no-repeat;
+ }
+ .nt-storefront .nt-search-perforation::before,.nt-storefront .nt-search-perforation::after{
+  content:"";position:absolute;top:50%;width:13px;height:26px;background:var(--paper);transform:translateY(-50%);
+ }
+ .nt-storefront .nt-search-perforation::before{left:0;border-radius:0 20px 20px 0}
+ .nt-storefront .nt-search-perforation::after{right:0;border-radius:20px 0 0 20px}
+ .nt-storefront .jet-fields :is(.nt-dates,.nt-party-row)>.nt-field{
+  min-height:66px;border:1px solid var(--line);border-radius:13px;min-width:0;
+ }
+ .nt-storefront .jet-fields :is(.nt-dates,.nt-party-row)>.nt-field>label{
+  inset-inline-start:10px;inset-inline-end:8px;top:8px;gap:5px;font-size:12px;
+  white-space:nowrap;min-width:0;
+ }
+ .nt-storefront .jet-fields .nt-field-label>svg{width:15px;height:15px}
+ .nt-storefront .jet-fields .nt-date-trigger b{font-size:13px;line-height:1.35}
+ .nt-storefront .jet-search .jet-fields :is(.nt-date-trigger,.nt-select-button,.nt-select-wrap){
+  padding:27px 10px 8px;min-height:64px;
+ }
+ .nt-storefront .jet-fields .nt-select-wrap select{padding:24px 10px 2px;padding-inline-end:26px;font-size:13px}
+ .nt-storefront .jet-fields .nt-select-button{padding-inline-end:26px;white-space:nowrap}
+ .nt-storefront .jet-fields .nt-select-button>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+ .nt-storefront .jet-fields .nt-select-wrap>svg,.nt-storefront .jet-fields .nt-select-button>svg{
+  top:50%;transform:translateY(-50%);color:var(--green);width:15px;
+ }
+ .nt-storefront .jet-search .nt-search-button{min-height:51px}
+ /* Shared floating chrome: identical dimensions, finish and radius on both bars. */
+ .nt-storefront{
+  --bar-inset:8px;--bar-height:62px;--bar-radius:27px;
+  --bar-bg:linear-gradient(180deg,#303970 0%,#1b2255 17%,#151b49 52%,#11163d 100%);
+  --bar-border:1px solid #535fa8;--bar-shadow:0 6px 19px #080d3840,inset 0 1px 5px #9caeff26;
+ }
+ .nt-storefront .site-header{padding-block:8px;background:var(--navy)}
+ .nt-storefront .nav-wrap,.nt-storefront .jet-dock{
+  width:calc(100% - 2 * var(--bar-inset));height:var(--bar-height);min-height:var(--bar-height);
+  max-width:none;border:var(--bar-border);border-radius:var(--bar-radius);
+  background:var(--bar-bg);box-shadow:var(--bar-shadow);color:white;
+ }
+ .nt-storefront .nav-wrap{padding-block:0;margin-inline:auto}
+ .nt-storefront .nav-wrap .jet-brand{flex-shrink:1;letter-spacing:-.6px}
+ .nt-storefront .nav-wrap .jet-brand>span{min-width:0;white-space:nowrap}
+ .nt-storefront .header-controls :is(.theme-toggle,.currency-select,.language,.menu-toggle){border-radius:50%;border-color:#ffffff30;background:#ffffff06}
+ .nt-storefront .header-controls .menu-toggle{color:var(--gold)}
+ .nt-storefront .jet-dock{
+  inset:auto var(--bar-inset) calc(7px + env(safe-area-inset-bottom));padding:5px 0;
+  isolation:isolate;overflow:visible;
+ }
+ .nt-storefront .jet-dock a{min-width:0;min-height:43px;gap:3px;white-space:nowrap;position:relative;color:#cbd2e9}
+ .nt-storefront .jet-dock a[aria-current=page]{color:#fff}
+ .nt-storefront .jet-dock a[aria-current=page] svg{color:var(--gold)}
+ .nt-storefront .jet-dock a svg{width:22px;height:22px;flex-shrink:0}
+ /* Mobile footer: keep every existing link, collapse each logical group. */
+ .nt-storefront footer{padding-top:30px;padding-bottom:calc(87px + env(safe-area-inset-bottom))}
+ .nt-storefront .footer-inner{grid-template-columns:1fr;gap:0;padding-inline:20px;text-align:start}
+ .nt-storefront .footer-brand{text-align:center;padding-bottom:24px}
+ .nt-storefront .footer-brand .jet-brand{font-size:21px;justify-content:center}
+ .nt-storefront .footer-brand small{justify-content:center;margin-top:8px}
+ .nt-storefront .footer-brand p{margin-top:11px}
+ .nt-storefront .footer-group{border-top:1px solid #ffffff26}
+ .nt-storefront .footer-group:last-child{border-bottom:1px solid #ffffff26}
+ .nt-storefront .footer-desktop-title{display:none}
+ .nt-storefront .footer-group .footer-mobile-title{display:block;margin:0}
+ .footer-mobile-title button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:12px 0;text-align:start;color:white;font-size:15px;font-weight:700}
+ .footer-mobile-title button>svg:first-child{color:var(--gold);flex-shrink:0}
+ .footer-mobile-title button .footer-chevron{margin-inline-start:auto;color:#c3caec;transition:transform .2s}
+ .footer-group[data-expanded=true] .footer-chevron{transform:rotate(180deg)}
+ .footer-group[data-expanded=false] .footer-group-links{display:none}
+ .footer-group-links{padding:0 32px 12px 12px}
+ [dir=ltr] .footer-group-links{padding:0 12px 12px 32px}
+ .footer-group-links a{padding:9px 0;min-height:36px}
+ .nt-storefront .footer-bottom{display:flex;flex-direction:column;align-items:center;text-align:center;gap:9px;border:0;margin:17px auto 0;padding:0 18px;font-size:11px}
+ .footer-bottom .footer-secure{order:-1}
+}
+@media(max-width:385px){
+ .nt-storefront .nav-wrap{padding-inline:8px;gap:4px}
+ .nt-storefront .nav-wrap .jet-brand{font-size:14px}
+ .nt-storefront .header-controls{gap:4px}
+ .nt-storefront .header-controls :is(.theme-toggle,.currency-select,.language,.menu-toggle){width:34px;height:34px;min-width:34px;min-height:34px;flex-basis:34px}
+ .nt-storefront .jet-fields :is(.nt-dates,.nt-party-row)>.nt-field>label{font-size:11px;gap:3px;inset-inline-start:8px}
+ .nt-storefront .jet-fields .nt-field-label>svg{width:14px;height:14px}
+ .nt-storefront .jet-fields .nt-date-trigger b,.nt-storefront .jet-fields .nt-select-wrap select,.nt-storefront .jet-fields .nt-select-button{font-size:12px}
+}
+@media(max-width:355px){
+ .nt-storefront .jet-search .nt-search-card{--search-inset:10px}
+ .nt-storefront .jet-fields .nt-route .location-field>label{inset-inline-start:39px}
+ .nt-storefront .jet-search .jet-fields .nt-route .location-trigger{padding-inline-start:39px}
+ .nt-storefront .jet-fields .nt-route .location-trigger>svg:first-child{inset-inline-start:9px;width:21px;height:21px}
+ .nt-storefront .jet-fields .nt-route .location-trigger b{font-size:14px}
+ .nt-storefront .jet-fields .nt-date-trigger b{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.footer-chevron{transition:none!important}}
+@media(max-width:760px){
+ /* The codes themselves have dir=ltr, so their logical inset must follow the page,
+    not the direction of their text. Physical anchors avoid Arabic overlap. */
+ [dir=rtl] .nt-storefront .jet-fields .nt-route .location-trigger small{left:13px;right:auto}
+ [dir=ltr] .nt-storefront .jet-fields .nt-route .location-trigger small{right:13px;left:auto}
+ [dir=rtl] .nt-storefront .jet-fields .nt-route:not(.flight-route) .location-trigger small{left:29px;right:auto}
+ [dir=ltr] .nt-storefront .jet-fields .nt-route:not(.flight-route) .location-trigger small{right:29px;left:auto}
+
+}
+@media(max-width:355px){
+ .nt-storefront .nav-wrap .jet-brand{font-size:12px}
+ .nt-storefront .nav-wrap .jet-brand span span{display:inline}
+ [dir=ltr] .nt-storefront .jet-sky:is([data-kind=flights],[data-kind=hotels]) .jet-intro h1{font-size:21px}
+}
+
+/* Flight-only results: photographic heading, route summary and ticket hierarchy.
+   Existing hotel results, shell, checkout and dialog semantics remain unchanged. */
+.nt-storefront .jet-flight-results{
+ --result-bg:#141948;--result-border:#4c58a1;--result-tint:#1d2558;
+ background:var(--result-bg);padding-top:0;
+}
+.nt-storefront .jet-flight-results::before{display:none}
+.jet-flight-heading{position:relative}
+.jet-results-hero{
+ position:relative;isolation:isolate;min-height:clamp(165px,46vw,300px);
+ display:flex;align-items:center;padding:18px 16px 24px;
+}
+.jet-results-hero::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(90deg,transparent 11%,#14194822 28%,#141948cf 59%,#141948 94%),linear-gradient(180deg,transparent 62%,#141948 100%) left top/100% 36vw no-repeat,url('/cards/flights.webp') left top/108% auto no-repeat,var(--result-bg);
+}
+[dir=ltr] .jet-results-hero::before{transform:scaleX(-1)}
+.jet-results-hero-copy{width:53%;margin-inline-end:auto;display:grid;gap:14px;min-width:0}
+.jet-results-hero-copy h1{font-size:clamp(22px,3.8vw,40px);line-height:1.32;letter-spacing:-.02em;color:white;text-shadow:0 2px 6px #101436bb}
+.jet-results-hero .jet-tools{justify-content:flex-start;gap:6px;flex-wrap:wrap}
+.jet-results-hero .jet-tools button{border:1px solid #8794da;background:#151b46bf;color:#fff;min-height:40px;padding:8px 12px}
+.jet-results-hero .jet-tools button svg{display:block;transform:none;width:17px;height:17px;flex-shrink:0}
+.jet-trip-summary{
+ position:relative;isolation:isolate;margin-top:-3px;border:1px solid var(--result-border);border-radius:20px;
+ padding:17px 19px 13px;background:linear-gradient(145deg,#222b64,#171c47 70%);
+ color:#f7f8ff;box-shadow:0 8px 24px #080d3020;
+}
+.jet-trip-route,.jet-flight-ticket .jet-leg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,1fr);align-items:center;gap:12px}
+.jet-airport{min-width:0;display:grid;gap:3px;text-align:start}
+.jet-airport:last-child{text-align:end}
+[dir=rtl] .jet-flight-results .jet-airport{text-align:right}
+[dir=rtl] .jet-flight-results .jet-airport:last-child{text-align:left}
+[dir=ltr] .jet-flight-results .jet-airport{text-align:left}
+[dir=ltr] .jet-flight-results .jet-airport:last-child{text-align:right}
+.jet-flight-results .jet-airport :is(b,strong,span,small){text-align:inherit}
+.jet-airport b{font-size:clamp(24px,4.7vw,34px);line-height:1.15;font-weight:800;letter-spacing:-.035em}
+.jet-airport-name{font-size:13px;font-weight:500;line-height:1.3;min-height:1.3em;overflow-wrap:anywhere;unicode-bidi:isolate}
+.jet-trip-summary .jet-airport-name{color:#c6cef2}
+.jet-route-line{display:flex!important;position:relative;align-items:center;justify-content:center;gap:0;min-height:22px;height:auto!important;min-width:0;color:var(--gold)}
+.jet-route-line>span{display:block;position:relative;flex:1;border-top:1px dashed currentColor}
+.jet-route-line>span:first-child:before,.jet-route-line>span:last-child:after{content:"";position:absolute;top:-4px;width:7px;height:7px;background:currentColor;border-radius:50%}
+.jet-route-line>span:first-child:before{inset-inline-start:0}.jet-route-line>span:last-child:after{inset-inline-end:0}
+.jet-course .jet-route-line::before,.jet-course .jet-route-line::after{display:none}
+.jet-course .jet-route-line svg{position:static;color:var(--gold);transform:rotate(45deg);width:22px;height:22px;flex-shrink:0}
+[dir=rtl] .jet-course .jet-route-line svg{transform:rotate(225deg)}
+.jet-trip-meta{display:flex;align-items:center;justify-content:center;gap:11px;margin-top:12px;padding-top:11px;border-top:1px solid #ffffff20;font-size:13px;color:#e3e7ff;flex-wrap:wrap;text-align:center}
+.jet-trip-meta>span{display:flex;align-items:center;gap:6px;justify-content:center;min-width:0}
+.jet-trip-meta svg{color:var(--gold);flex-shrink:0}
+.jet-result-count{border-inline-start:1px solid #ffffff3b;padding-inline-start:11px}
+.jet-flight-results .jet-results-inner>.jet-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0 15px}
+.jet-flight-results .jet-results-inner>.jet-chips button{border:1px solid #53609c;min-width:0;min-height:42px;white-space:normal;line-height:1.35;padding:7px 4px;color:#f5f6ff;background:#1a2050;font-size:13px}
+.jet-flight-results .jet-results-inner>.jet-chips button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#171a3e;font-weight:750}
+.jet-flight-results .jet-grid{align-items:stretch}
+.jet-flight-ticket{
+ --ticket-line:#d8ddeb;--ticket-panel:#fff;--ticket-soft:#f2f4fb;--ticket-ink:#131936;--ticket-muted:#59627c;
+ display:flex;flex-direction:column;background:var(--ticket-panel);color:var(--ticket-ink);
+ border:1px solid var(--ticket-line);border-radius:20px;box-shadow:0 6px 24px #05091f1a;
+}
+[data-theme=dark] .jet-flight-ticket{
+ --ticket-line:#404d8b;--ticket-panel:#19204e;--ticket-soft:#222a60;--ticket-ink:#f7f8ff;--ticket-muted:#c1c9eb;
+}
+.jet-flight-ticket .jet-ticket-body{display:flex;flex-direction:column;flex:1;min-width:0;padding:16px 18px 14px}
+.jet-flight-ticket header{margin-bottom:13px;gap:9px}
+.jet-flight-ticket header>span{color:#b37c00;background:#fff2c4;border:1px solid #f2c349;border-radius:10px;width:37px;height:37px}
+[data-theme=dark] .jet-flight-ticket header>span{background:#242d62;color:var(--gold);border-color:#b68b24}
+.jet-flight-ticket header h3{min-width:0;overflow-wrap:anywhere;font-weight:750}
+.jet-flight-ticket header small{background:var(--gold);color:#1a1d3d;font-weight:800;font-size:12px;padding:6px 9px;border-radius:8px;text-align:center;white-space:normal}
+.jet-leg-block{min-width:0}
+.jet-leg-block+.jet-leg-block{border-top:1px solid var(--ticket-line);padding-top:12px;margin-top:13px}
+.jet-leg-label{display:table;margin-bottom:7px;padding:2px 8px;border-radius:20px;background:var(--ticket-soft);color:var(--ticket-ink);font-weight:700;font-size:11px;line-height:1.5}
+.jet-flight-ticket .jet-leg{gap:9px;justify-content:initial}
+.jet-flight-ticket .jet-leg>div:not(.jet-course){gap:2px;min-width:0}
+.jet-flight-ticket .jet-airport:last-child{text-align:end}
+.jet-flight-ticket .jet-airport b{font-size:24px;line-height:1.2}
+.jet-flight-ticket .jet-airport-name,.jet-flight-ticket .jet-leg small{color:var(--ticket-muted);font-size:12px;line-height:1.4}
+.jet-flight-ticket .jet-airport strong{font-size:22px;line-height:1.3;font-weight:800}
+.jet-flight-ticket .jet-course{max-width:none;min-width:0;gap:4px;color:var(--ticket-muted);align-self:center;overflow-wrap:anywhere}
+.jet-flight-ticket .jet-course .jet-route-line{color:#bc8500}
+[data-theme=dark] .jet-flight-ticket .jet-course .jet-route-line{color:var(--gold)}
+.jet-flight-ticket .jet-bags,.jet-flight-ticket .jet-policy{color:var(--ticket-muted);display:flex;align-items:flex-start;gap:7px;font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.jet-flight-ticket .jet-ticket-meta{margin-top:13px;padding-top:10px;border-top:1px solid var(--ticket-line);min-height:56px}
+.jet-flight-ticket .jet-bags{margin-top:0;padding:0}
+.jet-flight-ticket .jet-policy{margin-top:6px}
+.jet-flight-ticket .jet-bags svg,.jet-flight-ticket .jet-policy svg{color:#b78100;width:17px;height:17px;margin-top:2px;flex-shrink:0}
+[data-theme=dark] .jet-flight-ticket .jet-bags svg,[data-theme=dark] .jet-flight-ticket .jet-policy svg{color:var(--gold)}
+.nt-storefront .jet-flight-ticket .jet-ticket-foot{border-top:1px dashed var(--ticket-line);padding:17px 18px;gap:9px;flex-wrap:nowrap;align-items:center}
+.jet-flight-ticket .jet-ticket-foot::before,.jet-flight-ticket .jet-ticket-foot::after{background:var(--result-bg);width:20px;height:20px;top:-11px;border:1px solid var(--ticket-line);left:-11px}
+.jet-flight-ticket .jet-ticket-foot::after{left:auto;right:-11px}
+.jet-flight-ticket .jet-ticket-foot>div{flex:1;min-width:0}
+.jet-flight-ticket .jet-ticket-foot small{color:var(--ticket-muted);font-size:12px}
+.jet-flight-ticket .jet-ticket-foot b{color:var(--ticket-ink);font-size:clamp(18px,4.8vw,25px);line-height:1.3;overflow-wrap:anywhere}
+.jet-flight-ticket .jet-ticket-foot .primary{display:flex;align-items:center;justify-content:center;gap:5px;max-width:56%;min-height:43px;padding:10px 12px;font-size:13px;line-height:1.35;background:var(--blue)}
+.jet-flight-ticket .jet-ticket-foot .primary svg{flex-shrink:0}
+@media(min-width:761px){
+ .jet-results-hero::before{background-size:auto,100% 100%,70% auto,auto;background-position:left center; background-repeat:no-repeat}
+ .jet-results-hero-copy{width:46%;gap:20px}
+ .jet-trip-summary{padding:22px 30px}
+ .jet-flight-ticket .jet-ticket-body{padding:19px 22px 16px}
+}
+@media(max-width:760px){
+ .nt-storefront .jet-flight-results{padding-inline:14px}
+ .jet-results-hero{margin-inline:-14px;padding-inline:14px;min-height:clamp(148px,44vw,290px)}
+ .jet-results-hero-copy{width:51%;gap:11px}
+ .jet-results-hero .jet-tools{display:grid;grid-template-columns:1.2fr 1fr;gap:5px}
+ .jet-results-hero .jet-tools button{font-size:11px;padding:6px 5px;min-height:38px;white-space:normal;gap:3px;line-height:1.25}
+ .jet-results-hero .jet-tools button svg{width:14px;height:14px}
+ .jet-trip-summary{padding:13px 15px 11px}
+ .jet-trip-meta{font-size:11px;gap:7px;padding-top:9px;margin-top:10px}
+ .jet-result-count{padding-inline-start:7px}
+ .jet-trip-meta svg{width:13px}
+ .jet-flight-results .jet-results-inner>.jet-chips button{font-size:11px}
+ .jet-flight-ticket .jet-ticket-body{padding-inline:15px}
+ .jet-flight-ticket .jet-ticket-foot{padding-inline:15px}
+}
+@media(max-width:355px){
+ .jet-results-hero-copy h1{font-size:20px}
+ .jet-results-hero .jet-tools button{font-size:10px}
+ .jet-results-hero .jet-tools button svg{width:12px;height:12px}
+ .jet-flight-results .jet-results-inner>.jet-chips{gap:4px}
+ .jet-flight-results .jet-results-inner>.jet-chips button{font-size:10px;padding-inline:3px}
+ .jet-trip-route,.jet-flight-ticket .jet-leg{gap:6px}
+ .jet-flight-ticket .jet-airport b{font-size:22px}
+ .jet-flight-ticket .jet-airport strong{font-size:20px}
+ .jet-flight-ticket .jet-ticket-foot .primary{font-size:12px;padding-inline:8px}
+}
+
+/* Flight review only — keep other checkout stages and hotel checkout intact. */
+.nt-storefront .flight-review{
+ --review-panel:#fff;--review-ink:#131936;--review-muted:#59627c;--review-line:#cfd6ed;
+ --review-soft:#edf0fa;--review-bg:var(--paper);--review-gold:#9e7100;
+ background:var(--review-bg);color:var(--review-ink);padding:16px 20px;gap:12px;
+}
+[data-theme=dark] .nt-storefront .flight-review{
+ --review-panel:#1c2453;--review-ink:#f7f8ff;--review-muted:#c4ccef;--review-line:#46528e;
+ --review-soft:#141b45;--review-bg:#10163c;--review-gold:var(--gold);
+}
+.nt-storefront .checkout-modal.flight-review .modal-header{
+ position:relative;isolation:isolate;overflow:hidden;border:1px solid #5965ad;border-radius:20px;margin:0;
+ padding:17px 15px;min-height:clamp(116px,25vw,165px);align-items:flex-start;background:#141948;color:#fff;
+}
+.nt-storefront .flight-review .modal-header::before{
+ inset:0;opacity:1;background:linear-gradient(90deg,transparent 0%,#14194822 29%,#141948e0 61%,#141948 100%),url('/cards/flights.webp') left center/105% auto no-repeat,#141948;
+}
+[dir=ltr] .nt-storefront .flight-review .modal-header::before{transform:scaleX(-1)}
+.nt-storefront .flight-review .modal-header>div{max-width:57%;margin-block:auto;min-width:0}
+.nt-storefront .flight-review .modal-header h2{display:flex;align-items:center;gap:7px;font-size:clamp(19px,4.7vw,25px);line-height:1.35;overflow-wrap:anywhere}
+.nt-storefront .flight-review .modal-header h2 svg{color:var(--gold);flex-shrink:0}
+.nt-storefront .flight-review .modal-header p{margin-top:7px;color:#e0e5ff;font-size:13px;overflow-wrap:anywhere}
+.nt-storefront .flight-review .modal-header button{background:#121842b8;border:1px solid #aeb8ef61;width:36px;height:36px;flex-shrink:0;display:grid;place-items:center}
+.nt-storefront .flight-checkout .checkout-steps{padding:9px 0 6px}
+.nt-storefront .flight-checkout .checkout-steps span{width:32px;height:32px}
+.nt-storefront .flight-checkout .checkout-steps>div:not(:last-child)::after{top:15px;inset-inline-start:calc(50% + 17px);width:calc(100% - 34px)}
+.nt-storefront .flight-checkout .checkout-steps .active span{background:var(--gold);color:#141948;border-color:var(--gold)}
+.nt-storefront .flight-checkout .checkout-steps .active small{color:#8e6300}
+[data-theme=dark] .nt-storefront .flight-checkout .checkout-steps .active small{color:var(--gold)}
+.nt-storefront .flight-review .checkout-summary{
+ display:flex;justify-content:flex-start;background:var(--review-panel);border:1px solid var(--review-line);border-radius:16px;padding:14px 16px;margin:0;
+}
+.nt-storefront .flight-review .checkout-summary small{color:var(--review-muted);font-size:13px}
+.nt-storefront .flight-review .checkout-summary strong{display:block;color:var(--review-ink);font-size:clamp(25px,6.6vw,32px);line-height:1.35;overflow-wrap:anywhere;margin-top:3px}
+.nt-storefront .flight-review .flight-details{gap:12px}
+.nt-storefront .flight-review .flight-details h3{font-size:18px;line-height:1.4;margin:8px 0 1px;color:var(--review-ink)}
+.nt-storefront .flight-review .flight-details h3 svg{color:var(--review-gold)}
+.nt-storefront .flight-review .review-ticket{
+ position:relative;background:var(--review-panel);color:var(--review-ink);border:1px solid var(--review-line);
+ border-radius:17px;padding:14px 16px;overflow:hidden;min-width:0;
+}
+.nt-storefront .flight-review .review-ticket::before,.nt-storefront .flight-review .review-ticket::after{
+ position:absolute;content:"";width:20px;height:20px;border:1px solid var(--review-line);border-radius:50%;background:var(--review-bg);
+ top:50%;left:-11px;transform:translateY(-50%);pointer-events:none;
+}
+.nt-storefront .flight-review .review-ticket::after{left:auto;right:-11px}
+.review-ticket h4{font-size:16px;color:var(--review-muted);padding:0;margin:0 0 8px;font-weight:750}
+.review-ticket-meta{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;color:var(--review-muted);font-size:12px}
+.review-ticket-meta>span,.review-duration,.review-duration span{display:flex;gap:4px;align-items:center}
+.review-duration{flex-wrap:wrap}
+.review-duration span{background:var(--review-soft);border:1px solid var(--review-line);padding:4px 7px;border-radius:40px;font-size:11px;color:var(--review-muted);line-height:1.4}
+.review-route{margin:14px 0;display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:8px}
+.review-point{display:grid;min-width:0;gap:2px;justify-items:start;text-align:start}
+.review-point:last-child{justify-items:end;text-align:end}
+.review-point-label{color:var(--review-muted);font-size:11px}
+.review-point strong{font-size:clamp(24px,6vw,33px);line-height:1.2;color:var(--review-ink);font-weight:800;letter-spacing:-.02em}
+.review-point b{font-size:16px;color:var(--review-muted);line-height:1.25}
+.review-place{font-size:13px;min-height:1.3em;overflow-wrap:anywhere;line-height:1.4}
+.review-point small{font-size:11px;color:var(--review-muted);overflow-wrap:anywhere;line-height:1.4}
+.review-course{display:flex;align-items:center;justify-content:center;min-width:0;gap:4px;color:var(--review-gold)}
+.review-course i{flex:1;min-width:0;border-top:1px dashed var(--review-muted)}
+.review-course svg{transform:rotate(45deg);width:23px;height:23px;flex-shrink:0}
+[dir=rtl] .review-course svg{transform:rotate(225deg)}
+.review-flight{display:flex;align-items:center;flex-wrap:wrap;gap:7px;background:var(--review-soft);border:1px solid var(--review-line);border-radius:10px;padding:9px 10px;color:var(--review-ink);font-size:13px}
+.review-flight>svg{color:var(--review-gold)}
+.review-flight small{color:var(--review-muted);display:flex;align-items:center;gap:4px;margin-inline-start:auto}
+.review-segment+.review-segment{margin-top:10px;padding-top:10px;border-top:1px dashed var(--review-line)}
+.review-segment .layover-card{padding:10px;line-height:1.5;gap:8px;margin:0;font-size:12px}
+.review-segment .layover-card div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.nt-storefront .flight-review .allowances{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.nt-storefront .flight-review :is(.allowance,.fare-condition,.fare-option,.details-note,.review-missing){
+ border:1px solid var(--review-line);border-radius:12px;background:var(--review-panel);color:var(--review-ink);padding:12px;
+}
+.nt-storefront .flight-review .allowance svg,.nt-storefront .flight-review .fare-condition svg,.nt-storefront .flight-review .details-note svg{color:var(--review-gold);flex-shrink:0}
+.nt-storefront .flight-review .allowance p,.nt-storefront .flight-review .allowance small{color:var(--review-muted)}
+.nt-storefront .flight-review .fare-condition{align-items:center}
+.nt-storefront .flight-review .fare-option{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,auto);gap:9px;min-height:64px}
+.nt-storefront .flight-review .fare-option>svg{color:var(--review-muted)}
+.nt-storefront .flight-review .fare-option>strong{border-inline-start:1px solid var(--review-line);padding-inline-start:10px;color:var(--review-ink);font-size:15px;white-space:normal;overflow-wrap:anywhere;max-width:125px}
+.nt-storefront .flight-review .fare-option>div{min-width:0;overflow-wrap:anywhere}
+.nt-storefront .flight-review .fare-option:hover{border-color:var(--review-gold)}
+.nt-storefront .flight-review .details-note{background:var(--review-soft);align-items:flex-start;font-size:12px;line-height:1.65}
+.nt-storefront .flight-review .flight-details>.primary{background:var(--blue);min-height:50px;border-radius:50px;font-weight:750;padding:12px 15px;margin-top:3px;white-space:normal}
+@media(max-width:760px){
+ .nt-storefront .checkout-modal.flight-review{padding:10px 12px 18px;min-height:100dvh;border-radius:0}
+ .nt-storefront .flight-review .modal-header{min-height:112px}
+ .nt-storefront .flight-review .review-ticket{padding:12px 14px}
+ .nt-storefront .flight-review .checkout-summary{padding:12px 14px}
+ .nt-storefront .flight-review .allowances{grid-template-columns:1fr}
+ .nt-storefront .flight-review .fare-option>strong{font-size:13px;max-width:101px}
+}
+@media(max-width:355px){
+ .nt-storefront .flight-review .modal-header h2{font-size:17px}
+ .nt-storefront .flight-review .modal-header{padding:12px}
+ .review-route{gap:5px}.review-point strong{font-size:23px}
+ .review-duration span{font-size:10px;padding:4px 6px}
+ .nt-storefront .flight-review .fare-option{gap:6px;padding:10px;font-size:12px}
+}
+
+/* Flight traveller stage: consistent with the review ticket and responsive RTL/LTR forms. */
+.nt-storefront .flight-passengers{
+ --p-panel:#fff;--p-ink:#131936;--p-muted:#59627c;--p-line:#cfd6ed;--p-soft:#edf0fa;--p-bg:var(--paper);--p-gold:#956800;
+ background:var(--p-bg);color:var(--p-ink);padding:16px 20px;gap:12px;
+}
+[data-theme=dark] .nt-storefront .flight-passengers{
+ --p-panel:#1c2453;--p-ink:#f7f8ff;--p-muted:#c4ccef;--p-line:#46528e;--p-soft:#141b45;--p-bg:#10163c;--p-gold:var(--gold);
+}
+.nt-storefront .checkout-modal.flight-passengers .modal-header{
+ position:relative;isolation:isolate;overflow:hidden;border:1px solid #5965ad;border-radius:20px;margin:0;padding:17px 15px;min-height:clamp(116px,25vw,165px);align-items:flex-start;background:#141948;color:#fff;
+}
+.nt-storefront .flight-passengers .modal-header::before{
+ inset:0;opacity:1;background:linear-gradient(90deg,transparent 0%,#14194822 29%,#141948e0 61%,#141948 100%),url('/cards/passengers.webp') left center/cover no-repeat,#141948;
+}
+[dir=ltr] .nt-storefront .flight-passengers .modal-header::before{transform:scaleX(-1)}
+.nt-storefront .flight-passengers .modal-header>div{max-width:60%;margin-block:auto;min-width:0}
+.nt-storefront .flight-passengers .modal-header h2{font-size:clamp(19px,4.7vw,25px);line-height:1.35;overflow-wrap:anywhere}
+.nt-storefront .flight-passengers .modal-header p{margin-top:7px;color:#e0e5ff;font-size:13px;overflow-wrap:anywhere}
+.nt-storefront .flight-passengers .modal-header button{background:#121842b8;border:1px solid #aeb8ef61;width:36px;height:36px;flex-shrink:0;display:grid;place-items:center}
+.nt-storefront .flight-passengers .checkout-summary{position:relative;overflow:hidden;flex-direction:row-reverse;justify-content:space-between;align-items:center;background:var(--p-panel);border:1px solid var(--p-line);border-radius:16px;padding:14px 18px;margin:0}
+.nt-storefront .flight-passengers .checkout-summary::before,.nt-storefront .flight-passengers .checkout-summary::after{content:"";position:absolute;top:50%;transform:translateY(-50%);width:18px;height:18px;border:1px solid var(--p-line);border-radius:50%;background:var(--p-bg);left:-10px}
+.nt-storefront .flight-passengers .checkout-summary::after{left:auto;right:-10px}
+.nt-storefront .flight-passengers .checkout-summary strong{font-size:clamp(24px,6vw,32px);color:var(--p-ink)}
+.nt-storefront .flight-passengers .checkout-summary small{color:var(--p-muted)}
+.passenger-price-icon{color:var(--p-gold);margin-inline:8px}
+.nt-storefront .flight-passengers .checkout-fields:not([hidden]){display:grid;gap:14px;margin:0}
+.nt-storefront .flight-passengers .checkout-fields .back-details{justify-self:start;margin:0}
+.nt-storefront .flight-passengers :is(.passenger-contact,.passenger-card){background:var(--p-panel);border:1px solid var(--p-line);border-radius:16px;padding:14px;min-width:0;margin:0}
+.nt-storefront .flight-passengers :is(h3,legend,h4){display:flex;align-items:center;gap:8px;color:var(--p-ink);font-weight:750;font-size:17px;margin:0}
+.nt-storefront .flight-passengers legend{padding:0 6px}
+.nt-storefront .flight-passengers :is(h3,legend,h4) svg,.passenger-input>svg,.phone-number>svg{color:var(--p-gold)}
+.nt-storefront .flight-passengers .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;margin:12px 0 0;align-items:end}
+.nt-storefront .flight-passengers .form-field{min-width:0;gap:6px;color:var(--p-ink);font-size:12px;line-height:1.5}
+.nt-storefront .flight-passengers .full-field{grid-column:1/-1}
+.nt-storefront .flight-passengers .form-field :is(input,select){width:100%;height:48px;min-width:0;background:var(--p-soft);border:1px solid var(--p-line);border-radius:10px;color:var(--p-ink);font-size:16px;padding:9px 10px}
+.nt-storefront .flight-passengers .form-field input::placeholder{color:var(--p-muted);font-size:12px;opacity:1}
+.passenger-input{position:relative;display:block;min-width:0}
+.passenger-input>svg{position:absolute;inset-inline-start:10px;top:50%;transform:translateY(-50%);pointer-events:none}
+.nt-storefront .flight-passengers .passenger-input input{padding-inline-start:34px}
+.nt-storefront .flight-passengers .passenger-phone{height:48px;border:1px solid var(--p-line);background:var(--p-soft);border-radius:10px;display:flex;align-items:center;min-width:0}
+.phone-country{position:relative;flex:0 0 100px;height:100%;border-right:1px solid var(--p-line)}
+.phone-country>span{display:flex;gap:5px;align-items:center;justify-content:center;height:100%;font-size:14px;color:var(--p-ink)}
+.nt-storefront .flight-passengers .phone-country select{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.phone-country:focus-within{outline:2px solid var(--p-gold);border-radius:9px}
+.phone-number{display:flex;align-items:center;flex:1;min-width:0;padding-inline:8px;gap:4px}
+.nt-storefront .flight-passengers .phone-number input{border:0;background:transparent;height:44px;padding:4px;flex:1;min-width:0}
+.nt-storefront .flight-passengers .phone-number input::placeholder{text-align:end}
+.passenger-note{font-size:12px;color:var(--p-muted);margin:5px 0}
+.passport-card{margin-top:14px;border:1px solid var(--p-line);background:var(--p-soft);border-radius:12px;padding:12px}
+.nt-storefront .flight-passengers .passport-card h4{font-size:15px}
+.nt-storefront .flight-passengers .checkout-fields>.primary{border-radius:50px;min-height:50px;background:linear-gradient(135deg,#4552d1,#2f3bab);white-space:normal}
+.nt-storefront .flight-passengers .consent{margin:0;align-items:start}
+@media(max-width:760px){.nt-storefront .checkout-modal.flight-passengers{padding:10px 12px 18px;min-height:100dvh;border-radius:0}.nt-storefront .flight-passengers .modal-header{min-height:112px}}
+@media(max-width:355px){.nt-storefront .flight-passengers .form-grid{grid-template-columns:minmax(0,1fr)}.nt-storefront .flight-passengers .modal-header h2{font-size:17px}}
+
+/* Flight add-ons: the same photographic header, ticket surfaces and gold accents. */
+.nt-storefront .flight-addons,.flight-addons-content{
+ --a-panel:#fff;--a-ink:#131936;--a-muted:#59627c;--a-line:#cfd6ed;--a-soft:#edf0fa;--a-bg:var(--paper);--a-gold:#956800;
+}
+[data-theme=dark] .nt-storefront .flight-addons,[data-theme=dark] .flight-addons-content{
+ --a-panel:#1c2453;--a-ink:#f7f8ff;--a-muted:#c4ccef;--a-line:#46528e;--a-soft:#141b45;--a-bg:#10163c;--a-gold:var(--gold);
+}
+.nt-storefront .checkout-modal.flight-addons{background:var(--a-bg);color:var(--a-ink);padding:16px 20px;gap:12px}
+.nt-storefront .flight-addons .modal-header{position:relative;isolation:isolate;overflow:hidden;border:1px solid #5965ad;border-radius:20px;margin:0;padding:17px 15px;min-height:clamp(116px,25vw,165px);align-items:flex-start;background:#141948;color:#fff}
+.nt-storefront .flight-addons .modal-header::before{inset:0;opacity:1;background:linear-gradient(90deg,transparent 0%,#14194822 29%,#141948e0 61%,#141948 100%),url('/cards/passengers.webp') left center/cover no-repeat,#141948}
+[dir=ltr] .nt-storefront .flight-addons .modal-header::before{transform:scaleX(-1)}
+.nt-storefront .flight-addons .modal-header>div{max-width:65%;margin-block:auto;min-width:0}
+.nt-storefront .flight-addons .modal-header h2{display:flex;align-items:center;gap:6px;font-size:clamp(18px,4.7vw,25px);line-height:1.35;overflow-wrap:anywhere}
+.nt-storefront .flight-addons .modal-header h2 svg{color:var(--gold);flex-shrink:0}
+.nt-storefront .flight-addons .modal-header p{margin-top:7px;color:#e0e5ff;font-size:13px;overflow-wrap:anywhere}
+.nt-storefront .flight-addons .modal-header button{background:#121842b8;border:1px solid #aeb8ef61;width:36px;height:36px;flex-shrink:0;display:grid;place-items:center}
+.nt-storefront .flight-addons .checkout-summary{background:var(--a-panel);border:1px solid var(--a-line);border-radius:16px;padding:14px 18px;margin:0}
+.nt-storefront .flight-addons .checkout-summary strong{font-size:clamp(22px,6vw,32px);color:var(--a-ink)}
+.flight-addons-content{gap:14px;color:var(--a-ink)}
+.addons-intro{display:flex;align-items:center;gap:9px;padding:12px;border:1px solid var(--a-line);border-radius:13px;background:var(--a-soft);color:var(--a-muted);font-size:13px}
+.addons-intro svg,.addons-traveller h4 svg{color:var(--a-gold);flex-shrink:0}
+.addons-panel{min-width:0;padding:14px;border:1px solid var(--a-line);border-radius:18px;background:var(--a-panel)}
+.addons-section-heading{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.addons-icon{display:grid;place-items:center;width:44px;height:44px;flex-shrink:0;background:#ffca08;color:#141948;border-radius:13px}
+.flight-addons-content .addons-section-heading h3{margin:0;color:var(--a-ink);font-size:18px}
+.addons-section-heading small{display:block;color:var(--a-muted);font-size:12px;margin-top:3px}
+.addons-count{margin-inline-start:auto;border:1px solid var(--a-line);background:var(--a-soft);color:var(--a-ink);border-radius:99px;min-width:30px;text-align:center;padding:5px;font-weight:800;font-size:13px}
+.flight-addons-content .addons-traveller{min-width:0;margin:10px 0 0;padding:11px;background:var(--a-soft);border:1px solid var(--a-line);border-radius:13px}
+.addons-traveller h4{display:flex;align-items:center;gap:7px;color:var(--a-ink);font-size:14px;padding:0 0 8px}
+.seat-segment{border:1px solid var(--a-line);border-radius:10px;background:var(--a-panel);margin-top:7px;overflow:hidden}
+.seat-segment summary{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:11px;cursor:pointer;font-size:13px}
+.seat-segment summary::-webkit-details-marker{display:none}
+.seat-segment summary span{display:flex;align-items:center;gap:5px;min-width:0}
+.seat-segment summary svg,.seat-summary-value{color:var(--a-gold)}
+.seat-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(75px,1fr));gap:7px;max-height:290px;overflow:auto;padding:10px;border-top:1px dashed var(--a-line);overscroll-behavior:contain}
+.seat-choice{display:grid;justify-items:center;gap:3px;padding:8px 3px;border-radius:9px;background:var(--a-soft);border:1px solid var(--a-line);color:var(--a-ink);min-height:75px;font-size:12px}
+.seat-choice svg{color:var(--a-gold)}
+.seat-choice small{font-size:10px;overflow-wrap:anywhere;color:var(--a-muted);line-height:1.25}
+.seat-choice.chosen{background:#ffca08;color:#141948;border-color:#cc9800}
+.seat-choice.chosen small,.seat-choice.chosen svg{color:#141948}
+.seat-choice:disabled{opacity:.45}
+.seat-choice:focus-visible{outline:2px solid var(--a-gold);outline-offset:2px}
+.seat-selected{padding:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px dashed var(--a-line);font-size:12px}
+.seat-selected span{display:flex;gap:4px;align-items:center;min-width:0}
+.seat-selected button{color:var(--a-gold);background:transparent;border:0;text-decoration:underline;padding:4px;flex-shrink:0}
+.flight-addons-content .bag-option{background:var(--a-panel);border:1px solid var(--a-line);border-radius:10px;padding:10px;margin-top:7px;gap:7px;color:var(--a-ink)}
+.flight-addons-content .bag-option small{color:var(--a-muted)}
+.flight-addons-content .bag-option strong{color:var(--a-ink)}
+.flight-addons-content .bag-stepper button{color:var(--a-ink);border:1px solid var(--a-line);background:var(--a-soft)}
+.addons-checkout{display:grid;gap:10px;background:var(--a-panel);border:1px solid var(--a-line);border-radius:16px;padding:13px}
+.flight-addons-content .extras-total{background:var(--a-soft);color:var(--a-ink)}
+.flight-addons-content .extras-total strong{color:var(--a-ink)}
+.flight-addons-content .primary{border-radius:99px;background:linear-gradient(135deg,#4552d1,#2f3bab);white-space:normal}
+.flight-addons-content .saved-bags{color:var(--a-gold)}
+@media(max-width:760px){.nt-storefront .checkout-modal.flight-addons{padding:10px 12px 18px;min-height:100dvh;border-radius:0}.nt-storefront .flight-addons .modal-header{min-height:112px}.addons-panel{padding:10px}.seat-list{grid-template-columns:repeat(auto-fit,minmax(65px,1fr))}}
+@media(max-width:355px){.nt-storefront .flight-addons .modal-header h2{font-size:17px}.addons-panel{padding:8px}.addons-traveller{padding:7px}.seat-list{padding:6px;gap:5px}}
+
+/* Aircraft-inspired seat chooser: selectable seats are catalog entries, not a seat plan. */
+.seat-route-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-block:4px 10px}
+.seat-route-tabs button{flex:1 1 105px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--a-line);border-radius:11px;background:var(--a-panel);color:var(--a-ink);padding:10px 5px;font-size:12px;font-weight:650;min-width:0}
+.seat-route-tabs button svg{color:var(--a-gold);flex-shrink:0}
+.seat-route-tabs button[aria-pressed=true]{border-color:#e6ac00;box-shadow:inset 0 0 0 1px #e6ac00}
+.seat-segment[hidden]{display:none}
+.aircraft-seat-map{padding:7px;background:var(--a-panel);min-width:0}
+.aircraft-seat-map .seat-list{display:block;max-height:590px;overflow:auto;padding:5px 2px 8px;border:0;overscroll-behavior:auto;scrollbar-width:thin}
+.aircraft-body{width:100%;min-width:calc(var(--seat-columns)*40px + 39px);max-width:570px;margin:auto;padding:0 6px 12px;position:relative;background:linear-gradient(90deg,#8b93ac,#e4e9f4 2%,#565e7b 4%,#171e45 7%,#171e45 93%,#565e7b 96%,#e4e9f4 98%,#8b93ac);border:1px solid #939db9;border-radius:49% 49% 20px 20px / 116px 116px 20px 20px;box-shadow:0 5px 15px #10142b35}
+.aircraft-nose{height:110px;position:relative;overflow:hidden;border-radius:50% 50% 0 0 / 100% 100% 0 0;background:linear-gradient(125deg,#dce1ed 0%,#aeb7ce 28%,#f0f3f9 52%,#8994b0 79%,#465371 100%);box-shadow:inset 0 -12px 18px #13193855}
+.aircraft-windows{position:absolute;top:34%;left:17%;width:66%;height:34%;display:flex;gap:3px;padding:4px 3px;border-radius:50% 50% 10px 10px;background:#d7deee;box-shadow:0 1px 5px #17203eaa;transform:perspective(120px) rotateX(10deg)}
+.aircraft-windows i{flex:1;background:linear-gradient(145deg,#546582,#0e162f 65%);border:1px solid #adb8d1;border-radius:4px}
+.aircraft-windows i:first-child{border-radius:75% 4px 4px 4px;transform:skewY(-12deg)}.aircraft-windows i:last-child{border-radius:4px 75% 4px 4px;transform:skewY(12deg)}
+.aircraft-cockpit-line{position:absolute;bottom:0;left:1%;width:98%;height:13px;border-radius:50% 50% 0 0;background:#313d61;box-shadow:inset 0 2px 3px #f4d28466}
+.aircraft-cabin{padding:6px 4px 10px;background:radial-gradient(ellipse at 50% 0%,#303b66,#101637 75%);border-radius:5px 5px 14px 14px;color:#fff}
+.aircraft-row{display:grid;grid-template-columns:var(--seat-grid);gap:3px;align-items:center;margin-bottom:8px}
+.aircraft-columns{height:24px;margin-bottom:7px;text-align:center;font-size:11px;font-weight:750;color:#e3e7fb}
+.aircraft-aisle{font-size:10px;text-align:center;color:#c4ccef;font-variant-numeric:tabular-nums}
+.aircraft-cabin .seat-choice{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-width:0;min-height:56px;padding:7px 1px 4px;border:1px solid #eabb32;border-radius:7px;background:linear-gradient(150deg,#303e6e,#151d45 72%);color:#fff;font-size:11px;font-variant-numeric:tabular-nums;box-shadow:inset 0 -3px 0 #02061445,0 2px 4px #0005}
+.aircraft-cabin .seat-choice::before{content:"";position:absolute;top:-4px;left:14%;right:14%;height:5px;background:#9ba6c2;border:1px solid #eac75c;border-radius:4px 4px 1px 1px}
+.aircraft-cabin .seat-choice small{display:flex;flex-direction:column;align-items:center;font-size:clamp(8px,2.4vw,11px);font-weight:650;line-height:1.15;color:#f2f4ff;max-width:100%;overflow-wrap:anywhere}
+.aircraft-cabin .seat-choice small span:last-child{font-size:8px;font-weight:500;letter-spacing:.1px}
+.aircraft-cabin .seat-choice.chosen{background:linear-gradient(#ffdc54,#ffbd00);border-color:#fff1b7;color:#141948;box-shadow:0 0 8px #ffc40055}
+.aircraft-cabin .seat-choice.chosen small{color:#141948}.aircraft-cabin .seat-choice.chosen::before{background:#ffcf32;border-color:#fff1b7}
+.aircraft-cabin .seat-choice.seat-taken{background:#454c61;border-color:#737a90;color:#e4e7ef;opacity:.7}.aircraft-cabin .seat-choice.seat-taken::before{background:#777f92;border-color:#a1a7b6}
+.aircraft-seat-unknown{color:#8f98b2;display:grid;place-items:center;min-height:56px;border:1px dashed #7e88a355;border-radius:7px;font-size:12px;background:#77839d10}
+.aircraft-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;padding:9px 3px;font-size:11px;color:var(--a-ink)}
+.aircraft-legend span{display:flex;align-items:center;gap:4px}.aircraft-legend i{width:12px;height:12px;border-radius:4px;border:1px solid #d5a500;background:#1a244d;flex-shrink:0}
+.aircraft-legend .legend-selected{background:#ffca08}.aircraft-legend .legend-taken{background:#747d94;border-color:#9ca4b4}
+.aircraft-note{font-size:10px;color:var(--a-muted);text-align:center;line-height:1.5;margin:0 0 3px}
+.seat-selected{margin:0 7px 7px;background:var(--a-soft);border:1px solid var(--a-line);border-radius:10px;font-weight:700}
+.seat-selected svg{color:var(--a-gold);flex-shrink:0}
+@media(max-width:760px){.flight-addons-content .seat-traveller{padding:5px}.aircraft-seat-map{padding:3px}.seat-list:focus-visible{outline:2px solid var(--a-gold)}}
+
+/* Payment: the surrounding checkout UI is ours; the embedded provider form remains official. */
+.nt-storefront .checkout-modal.checkout-payment,.payment-polished{
+ --pay-bg:#f3f5fa;--pay-panel:#fff;--pay-ink:#141948;--pay-muted:#535e78;--pay-line:#cbd2e7;--pay-accent:#865b00;--pay-gold:#ffc400;
+}
+[data-theme=dark] .nt-storefront .checkout-modal.checkout-payment,[data-theme=dark] .payment-polished{
+ --pay-bg:#10163c;--pay-panel:#1c2453;--pay-ink:#f7f8ff;--pay-muted:#c6cdef;--pay-line:#53629c;--pay-accent:#ffc400;
+}
+.nt-storefront .checkout-modal.checkout-payment{background:var(--pay-bg);color:var(--pay-ink);padding:16px 20px;gap:12px}
+.nt-storefront .checkout-payment .modal-header{position:relative;isolation:isolate;overflow:hidden;border:1px solid #5965ad;border-radius:20px;margin:0;padding:17px 15px;min-height:clamp(116px,25vw,165px);align-items:flex-start;background:#141948;color:#fff}
+.nt-storefront .checkout-payment .modal-header::before{content:"";position:absolute;z-index:-1;inset:0;opacity:1;background:linear-gradient(90deg,transparent 0%,#14194822 28%,#141948ea 64%,#141948 100%),url('/sky-nashmi.webp') left 52%/cover no-repeat,#141948}
+.nt-storefront .checkout-payment:not(.flight-checkout) .modal-header::before{background-image:linear-gradient(90deg,transparent 0%,#14194822 28%,#141948ea 64%,#141948 100%),url('/cards/hotels.webp')}
+[dir=ltr] .nt-storefront .checkout-payment .modal-header::before{transform:scaleX(-1)}
+.nt-storefront .checkout-payment .modal-header>div{max-width:65%;margin-block:auto;min-width:0}
+.nt-storefront .checkout-payment .modal-header h2{display:flex;align-items:center;gap:7px;font-size:clamp(19px,4.7vw,25px);line-height:1.35;overflow-wrap:anywhere}
+.nt-storefront .checkout-payment .modal-header h2 svg{color:#ffc400;flex-shrink:0}
+.nt-storefront .checkout-payment .modal-header p{margin-top:7px;color:#e0e5ff;font-size:13px;overflow-wrap:anywhere}
+.nt-storefront .checkout-payment .modal-header button{background:#121842b8;border:1px solid #aeb8ef61;width:36px;height:36px;flex-shrink:0;display:grid;place-items:center}
+.nt-storefront .checkout-payment .checkout-steps .done span{border-color:var(--pay-line);color:var(--pay-ink);background:var(--pay-panel)}
+.nt-storefront .checkout-payment .checkout-steps .done::after{background:var(--pay-line)}
+.nt-storefront .checkout-payment>.back-details{align-self:flex-start;border-radius:99px;margin:2px 0 0;padding:10px 15px;font-size:13px;white-space:normal}
+.payment-section.payment-polished{display:grid;gap:14px;min-width:0;width:100%;margin:0;padding:0;border:0;background:transparent;color:var(--pay-ink)}
+.booking-card .payment-polished{--pay-bg:var(--pay-panel)}
+.payment-receipt{min-width:0;border:1px solid var(--pay-line);border-radius:18px;background:var(--pay-panel);overflow:hidden}
+.payment-charge{display:flex;flex-direction:column;align-items:center;text-align:center;gap:9px;padding:24px 12px 20px;min-width:0}
+.payment-charge-label{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;color:var(--pay-ink)}
+.payment-charge-label svg{color:var(--pay-accent);flex-shrink:0}
+.payment-charge strong{font-size:clamp(26px,7vw,40px);font-weight:850;font-variant-numeric:tabular-nums;line-height:1.22;color:var(--pay-accent);max-width:100%;overflow-wrap:anywhere}
+.payment-perforation{position:relative;height:1px;margin:0 12px;border-top:2px dashed var(--pay-line)}
+.payment-perforation::before,.payment-perforation::after{content:"";position:absolute;top:-14px;width:24px;height:24px;border:1px solid var(--pay-line);border-radius:50%;background:var(--pay-bg)}
+.payment-perforation::before{left:-26px}.payment-perforation::after{right:-26px}
+.payment-notes{display:grid;gap:12px;padding:20px 19px;font-size:13px;line-height:1.75;color:var(--pay-muted)}
+.payment-polished .payment-notes p{display:flex;align-items:flex-start;gap:8px;color:var(--pay-muted);margin:0}
+.payment-notes svg{margin-top:3px;color:var(--pay-accent);flex-shrink:0}
+.payment-note-dot{width:7px;height:7px;border-radius:50%;background:var(--pay-accent);margin:8px 5px 0;flex-shrink:0}
+.payment-polished .payment-launch,.payment-section.payment-polished .payment-target .lp-submit-button{background:#ffc400!important;color:#141948!important;border:1px solid #e8ad00!important;border-radius:99px!important;min-height:52px;font-weight:800;white-space:normal}
+.payment-polished .payment-launch:not(:disabled):hover,.payment-section.payment-polished .payment-target .lp-submit-button:not(:disabled):hover{background:#ffcf32!important}
+.payment-polished .payment-launch:focus-visible,.payment-polished .lp-submit-button:focus-visible{outline:2px solid var(--pay-accent);outline-offset:3px}
+.payment-polished .payment-target{min-width:0;min-height:0;margin:0;max-width:100%}
+.payment-polished .payment-target:empty{padding:0;border:0;min-height:0}
+.payment-polished .payment-target:not(:empty){border-radius:14px;padding:8px;background:#fff;border:1px solid #d1d8e5;color:#17213a;color-scheme:light}
+.payment-polished.payment-started .payment-receipt{border:0;background:transparent;border-radius:0}
+.payment-started .payment-charge{flex-direction:row;justify-content:space-between;align-items:center;text-align:start;padding:13px 15px;gap:12px;flex-wrap:wrap;border:1px solid var(--pay-line);background:var(--pay-panel);border-radius:13px}
+.payment-started .payment-charge-label{font-size:13px}
+.payment-started .payment-charge strong{font-size:clamp(20px,5.6vw,27px);color:var(--pay-ink);margin-inline-start:auto}
+.payment-started .payment-perforation{display:none}
+.payment-started .payment-notes{padding:12px 5px 0;gap:8px;font-size:12px}
+@media(max-width:760px){.nt-storefront .checkout-modal.checkout-payment{padding:10px 12px 18px;min-height:100dvh;border-radius:0}.nt-storefront .checkout-payment .modal-header{min-height:112px}}
+@media(max-width:355px){.nt-storefront .checkout-payment .modal-header h2{font-size:17px}.payment-started .payment-charge{padding:12px}.payment-started .payment-charge strong{margin-inline-start:0}.payment-notes{padding:16px 13px}}
+
+/* Customer booking receipt and cancellation: ticket-shaped surfaces. */
+.nt-storefront .booking-status-page{
+ --bk-panel:#fff;--bk-soft:#eef1fb;--bk-ink:#141948;--bk-muted:#596582;--bk-line:#cdd5ec;--bk-gold:#946700;--bk-green:#187d48;
+ max-width:860px;display:grid;gap:16px;min-width:0;
+}
+[data-theme="dark"] .nt-storefront .booking-status-page{
+ --bk-panel:#1c234d;--bk-soft:#252e65;--bk-ink:#f2f4ff;--bk-muted:#c3cae8;--bk-line:#526099;--bk-gold:#ffcb16;--bk-green:#6be39a;
+}
+.nt-storefront .booking-status-page .booking-status-hero{
+ position:relative;isolation:isolate;overflow:hidden;display:grid;justify-items:start;align-content:center;gap:8px;min-height:155px;
+ margin:0;padding:24px;border:1px solid #49588d;border-radius:22px;color:#fff;background:#141948;text-align:start;
+}
+.nt-storefront .booking-status-page .booking-status-hero::before{
+ content:"";position:absolute;inset:0;z-index:-1;opacity:1;background:linear-gradient(90deg,transparent 0%,#14194822 27%,#141948f5 65%),url('/cards/flights.webp') left center/cover no-repeat;
+}
+.nt-storefront .booking-status-page .booking-status-hero.booking-hotel-hero::before{background-image:linear-gradient(90deg,transparent 0%,#14194833 27%,#141948f5 65%),url('/cards/hotels.webp')}
+.nt-storefront .booking-status-page[dir=ltr] .booking-status-hero::before,[dir=ltr] .nt-storefront .booking-status-hero::before{transform:scaleX(-1)}
+.nt-storefront .customer-page .booking-status-hero{overflow:hidden}
+.nt-storefront .customer-page .booking-status-hero::before{content:"";position:absolute;inset:0;z-index:-1;opacity:1;background:linear-gradient(90deg,transparent 0%,#14194822 27%,#141948f5 65%),url('/sky-nashmi.webp') left 38%/cover no-repeat}
+.nt-storefront .booking-status-hero>svg{color:#ffcb16}
+.nt-storefront .booking-status-hero h1{font-size:clamp(23px,5vw,32px);line-height:1.35;margin:0;color:#fff}
+.nt-storefront .booking-status-hero p{margin:0;color:#e1e5f7;max-width:60%;font-size:14px}
+.nt-storefront .booking-success{color:#ffcb16;display:flex;align-items:center;gap:8px;font-size:clamp(17px,4vw,25px)}
+.nt-storefront .booking-status-page .booking-status-card{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;background:transparent;border:0;box-shadow:none;padding:0;margin:0;min-width:0;color:var(--bk-ink)}
+.nt-storefront .booking-status-page .booking-ticket{border:1px solid var(--bk-line);border-radius:22px;padding:18px 22px;background:linear-gradient(145deg,var(--bk-soft),var(--bk-panel) 65%);box-shadow:0 6px 18px #13194d0f;min-width:0}
+.nt-storefront .booking-ticket-head{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--bk-line);padding-bottom:12px}
+.nt-storefront .booking-ticket-head h2{margin:0;font-size:20px;overflow-wrap:anywhere;min-width:0}
+.nt-storefront .booking-state{border:1px solid var(--bk-line);border-radius:25px;padding:4px 12px;color:var(--bk-muted);font-weight:700;font-size:13px;text-align:center}
+.nt-storefront .booking-state.is-confirmed{color:var(--bk-green);background:#22a85a1a;border-color:#33995b99}
+.nt-storefront .booking-state.is-cancelled{color:var(--bk-gold);border-color:#b8883299;background:#d6a11b15}
+.nt-storefront .booking-ticket-route{display:grid;grid-template-columns:minmax(0,1fr) minmax(55px,1.35fr) minmax(0,1fr);align-items:center;gap:8px;padding:20px 0;text-align:center}
+.nt-storefront .booking-ticket-route>div:not(.booking-route-line){display:grid;gap:3px}
+.nt-storefront .booking-ticket-route b{font-size:clamp(25px,6vw,36px);line-height:1.15}
+.nt-storefront .booking-ticket-route small{color:var(--bk-muted);font-size:14px}
+.nt-storefront .booking-route-line{color:var(--bk-gold);display:flex;gap:4px;align-items:center}
+.nt-storefront .booking-route-line::before,.nt-storefront .booking-route-line::after{content:"";flex:1;border-top:2px dashed currentColor}
+.nt-storefront .booking-route-line svg{flex-shrink:0;transform:rotate(45deg)}
+.nt-storefront .booking-ticket-subtitle{display:block;padding:18px 0}
+.nt-storefront .booking-perforation{position:relative;border-top:1px dashed var(--bk-line);margin:0 0 12px}
+.nt-storefront .booking-perforation::before,.nt-storefront .booking-perforation::after{content:"";position:absolute;top:-12px;width:13px;height:24px;background:var(--paper);border:1px solid var(--bk-line)}
+.nt-storefront .booking-perforation::before{left:-23px;border-left:0;border-radius:0 24px 24px 0}
+.nt-storefront .booking-perforation::after{right:-23px;border-right:0;border-radius:24px 0 0 24px}
+.nt-storefront .booking-ticket-data{display:grid;gap:10px;margin:0 0 16px}
+.nt-storefront .booking-ticket-data>div,.nt-storefront .booking-ticket-status>div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.nt-storefront .booking-ticket-data dt{color:var(--bk-muted);font-size:14px}
+.nt-storefront .booking-ticket-data dd{margin:0;font-weight:700;text-align:end;overflow-wrap:anywhere;min-width:0}
+.nt-storefront .booking-ticket-price dd{color:var(--bk-gold);font-size:clamp(17px,4vw,23px)}
+.nt-storefront .booking-ticket-status>div{border-top:1px solid var(--bk-line);padding:10px 0;font-weight:600;font-size:14px}
+.nt-storefront .booking-ticket-status svg{color:var(--bk-gold);flex-shrink:0}
+.nt-storefront .booking-ticket-status .status-ok{color:var(--bk-green)}
+.nt-storefront .booking-email-notice{display:flex;align-items:center;gap:12px;padding:15px 18px;border:1px solid #c9a13d;border-radius:16px;background:linear-gradient(125deg,#d9aa2a19,var(--bk-panel) 75%);color:var(--bk-ink);font-size:14px}
+.nt-storefront .booking-email-notice svg{color:var(--bk-gold);flex-shrink:0}
+.nt-storefront .booking-email-notice p{margin:3px 0 0;color:var(--bk-muted);font-size:13px}
+.nt-storefront .booking-status-message{margin:0;padding:14px;border:1px solid var(--bk-line);border-radius:14px;color:var(--bk-muted);background:var(--bk-panel)}
+.nt-storefront .booking-status-page .booking-ticket-actions{display:flex;gap:10px;flex-wrap:wrap;width:100%;margin:0}
+.nt-storefront .booking-status-page .booking-ticket-actions:empty{display:none}
+.nt-storefront .booking-ticket-actions>button,.nt-storefront .booking-ticket-actions>a{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;gap:7px;text-align:center;border-radius:30px;font-weight:700;white-space:normal}
+.nt-storefront .booking-status-page .booking-list-link{background:#ffcb16;color:#141948;border:1px solid #ffcb16;text-decoration:none;padding:10px}
+.nt-storefront .booking-status-page :is(.cancel-review,.cancel-progress){margin:0;padding:0;border:0;border-radius:0;display:grid;gap:12px;color:var(--bk-ink)}
+.nt-storefront .booking-status-page .cancel-title{isolation:isolate;position:relative;overflow:hidden;background:#141948;color:#fff;border-radius:18px;min-height:100px;padding:18px;align-items:end;justify-content:start}
+.nt-storefront .booking-status-page .cancel-title::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,transparent 0%,#141948a0 33%,#141948 73%),url('/sky-nashmi.webp') left center/cover no-repeat}
+[dir=ltr] .nt-storefront .booking-status-page .cancel-title::before{transform:scaleX(-1)}
+.nt-storefront .booking-status-page .cancel-title svg{color:#ffcb16;flex-shrink:0}
+.nt-storefront .booking-status-page .cancel-title h3{font-size:clamp(16px,4vw,22px);margin:0}
+.nt-storefront .booking-status-page .cancel-eligibility{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;padding:11px 12px;border-radius:12px;background:#d8aa2316;color:var(--bk-gold);border-color:#b88c3e}
+.nt-storefront .booking-status-page .cancel-eligibility.full{color:var(--bk-green);border-color:#399052;background:#22a85a14}
+.nt-storefront .booking-status-page .cancel-eligibility.none{color:#da5865;border-color:#da5865}
+.nt-storefront .booking-status-page .cancel-amounts{background:linear-gradient(145deg,var(--bk-soft),var(--bk-panel) 65%);border:1px solid var(--bk-line);border-radius:16px;padding:12px 18px;gap:0;min-width:0}
+.nt-storefront .booking-status-page .cancel-amounts>div{padding:10px 0;gap:8px}
+.nt-storefront .booking-status-page .cancel-amounts dt{font-size:14px;color:var(--bk-muted);min-width:0}
+.nt-storefront .booking-status-page .cancel-amounts dd{min-width:0;overflow-wrap:anywhere;font-size:14px}
+.nt-storefront .booking-status-page .cancel-amounts .cancel-total{position:relative;border-top:1px dashed var(--bk-line);margin-top:5px;padding-top:13px;color:var(--bk-gold)}
+.nt-storefront .booking-status-page .cancel-total dt,.nt-storefront .booking-status-page .cancel-total dd{color:var(--bk-gold);font-weight:700;font-size:15px}
+.nt-storefront .booking-status-page .cancel-total::before,.nt-storefront .booking-status-page .cancel-total::after{content:"";position:absolute;top:-9px;width:10px;height:18px;background:var(--paper);border:1px solid var(--bk-line)}
+.nt-storefront .booking-status-page .cancel-total::before{left:-19px;border-left:0;border-radius:0 18px 18px 0}
+.nt-storefront .booking-status-page .cancel-total::after{right:-19px;border-right:0;border-radius:18px 0 0 18px}
+.nt-storefront .booking-status-page .cancel-destination,.nt-storefront .booking-status-page .cancel-status-note{display:flex;align-items:center;gap:9px;margin:0;border:1px solid var(--bk-line);padding:12px;border-radius:12px;background:var(--bk-panel);font-size:14px;color:var(--bk-muted)}
+.nt-storefront .booking-status-page .cancel-destination svg,.nt-storefront .booking-status-page .cancel-status-note svg,.nt-storefront .booking-status-page .cancel-warning svg,.nt-storefront .booking-status-page .cancel-expiry svg{flex-shrink:0;color:var(--bk-gold)}
+.nt-storefront .booking-status-page .cancel-status-note:not(.is-issued),.nt-storefront .booking-status-page .cancel-warning{border-color:#b88c3e;background:#d8aa2316;font-size:14px}
+.nt-storefront .booking-status-page .cancel-status-note.is-issued svg{color:var(--bk-green)}
+.nt-storefront .booking-status-page .cancel-expiry{margin:0;color:var(--bk-muted)}
+.nt-storefront .booking-status-page .cancel-consent{font-size:14px;padding:4px 0}
+.nt-storefront .booking-status-page .cancel-consent input{accent-color:#e8b800}
+.nt-storefront .booking-status-page .cancel-buttons{display:grid;gap:9px}
+.nt-storefront .booking-status-page .cancel-buttons button,.nt-storefront .booking-status-page .cancel-refresh{min-height:46px;border-radius:30px;display:flex;justify-content:center;align-items:center;gap:8px}
+.nt-storefront .booking-status-page .cancel-progress ol{background:linear-gradient(145deg,var(--bk-soft),var(--bk-panel) 65%);border:1px solid var(--bk-line);border-radius:16px;padding:16px;gap:0}
+.nt-storefront .booking-status-page .cancel-progress li{position:relative;align-items:flex-start;opacity:1;min-height:48px;padding-bottom:17px;font-size:14px}
+.nt-storefront .booking-status-page .cancel-progress li:last-child{padding-bottom:0;min-height:0}
+.nt-storefront .booking-status-page .cancel-progress li:not(:last-child)::after{content:"";position:absolute;inset-inline-start:10px;top:24px;bottom:2px;border-inline-start:1px solid var(--bk-line)}
+.nt-storefront .booking-status-page .cancel-progress li svg{color:var(--bk-gold);flex-shrink:0}
+.nt-storefront .booking-status-page .cancel-progress li.complete svg{color:var(--bk-green)}
+.nt-storefront .booking-status-page .cancel-progress li.complete::after{border-color:var(--bk-green)}
+.nt-storefront .booking-status-page .cancel-progress li small{color:var(--bk-muted);opacity:1}
+@media(max-width:370px){
+ .nt-storefront .booking-status-page .booking-ticket{padding:15px}
+ .nt-storefront .booking-perforation::before{left:-16px}.nt-storefront .booking-perforation::after{right:-16px}
+ .nt-storefront .booking-status-page .booking-ticket-actions>*{font-size:13px}
+ .nt-storefront .booking-status-page .booking-status-hero{padding:18px;min-height:145px}
+ .nt-storefront .booking-status-page .cancel-amounts{padding:10px 13px}
+ .nt-storefront .booking-status-page .cancel-total::before{left:-14px}.nt-storefront .booking-status-page .cancel-total::after{right:-14px}
+}
+.nt-storefront .booking-ticket-route{color:var(--bk-ink)}
+@media(max-width:760px){
+ .nt-storefront .booking-status-page{padding-top:16px;gap:12px}
+ .nt-storefront .booking-status-page .booking-status-hero{min-height:145px;padding:17px 20px;gap:5px}
+ .nt-storefront .booking-status-page .booking-status-card{gap:12px;line-height:1.55}
+ .nt-storefront .booking-status-page .booking-ticket{padding-block:14px}
+ .nt-storefront .booking-ticket-head{padding-bottom:9px}
+ .nt-storefront .booking-ticket-route{padding-block:14px}
+ .nt-storefront .booking-ticket-data{gap:8px;margin-bottom:12px}
+ .nt-storefront .booking-ticket-status>div{padding-block:8px}
+ .nt-storefront .booking-email-notice{padding-block:12px}
+}
+
+/* Hotel journey: property inventory, stay review, guests, payment and receipt. */
+.nt-storefront .jet-hotel-results,.nt-storefront .hotel-checkout{
+ --h-panel:#fff;--h-soft:#f0f3fb;--h-ink:#141948;--h-muted:#55617a;--h-line:#cfd6ed;--h-gold:#946700;--h-bg:var(--paper);
+}
+[data-theme=dark] .nt-storefront :is(.jet-hotel-results,.hotel-checkout){
+ --h-panel:#1c2453;--h-soft:#252e62;--h-ink:#f7f8ff;--h-muted:#c6cdef;--h-line:#526099;--h-gold:#ffcb16;--h-bg:#10163c;
+}
+.nt-storefront .jet-hotel-results{background:#141948;--result-bg:#141948;--result-border:#4c5896}
+.nt-storefront .jet-hotel-results::before{display:none}
+.jet-hotel-results .jet-results-hero::before{background:linear-gradient(90deg,transparent 11%,#14194822 28%,#141948df 61%,#141948 94%),url('/cards/hotels.webp') left center/cover no-repeat,#141948}
+.hotel-destination{display:flex;align-items:center;gap:8px;font-size:clamp(21px,5vw,29px);line-height:1.35;overflow-wrap:anywhere;margin-bottom:12px}
+.hotel-destination svg{color:var(--gold)}
+.hotel-dates{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.65fr) minmax(0,1fr);align-items:center;gap:8px;text-align:start;min-width:0}
+.hotel-dates>div:not(.hotel-night-count){display:grid;gap:5px;min-width:0}
+.hotel-dates>div:last-child{text-align:end;justify-items:end}
+.hotel-dates small{display:flex;align-items:center;gap:4px;font-size:12px;line-height:1.3}
+.hotel-dates small svg{color:var(--h-gold,#ffcb16);flex-shrink:0}
+.hotel-dates b{font-size:clamp(13px,3.8vw,19px);line-height:1.4;overflow-wrap:anywhere}
+.hotel-night-count{display:grid;justify-items:center;gap:4px;text-align:center;color:var(--h-gold,#ffcb16);font-size:12px;border-inline:1px dashed currentColor;min-width:0}
+.hotel-night-count b{font-size:12px}
+.hotel-stay-occupancy{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.hotel-stay-occupancy span{display:flex;gap:5px;align-items:center;border:1px solid var(--h-line,#536099);border-radius:20px;padding:5px 9px;font-size:12px;font-weight:650}
+.hotel-stay-occupancy svg{color:var(--h-gold,#ffcb16)}
+.jet-hotel-heading .jet-trip-summary{--h-gold:#ffcb16;--h-line:#526099}
+.jet-hotel-results .jet-results-inner>.jet-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 15px}
+.jet-hotel-results .jet-results-inner>.jet-chips button{border:1px solid #53609c;min-height:42px;background:#1a2050;color:#fff;white-space:normal}
+.jet-hotel-results .jet-results-inner>.jet-chips button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#141948}
+.jet-hotel-results .jet-grid{align-items:stretch}
+.jet-hotel-results .jet-stay{display:flex;flex-direction:column;border:1px solid var(--h-line);border-radius:20px;background:var(--h-panel);color:var(--h-ink);min-width:0}
+.hotel-photo{position:relative;overflow:hidden;height:clamp(150px,40vw,240px);background:#1b2451;isolation:isolate}
+.hotel-photo img{width:100%;height:100%;display:block;object-fit:cover}
+.hotel-photo-empty{height:100%;display:grid;place-content:center;justify-items:center;gap:8px;background:linear-gradient(145deg,#28346a,#141948);color:#dbe2fd;text-align:center;padding:12px}
+.hotel-photo-empty svg{color:#ffcb16}
+.hotel-photo-controls{position:absolute;inset:auto 10px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff}
+.hotel-photo-controls button,.hotel-photo-controls span{background:#0d133fe6;border:1px solid #9aabe288;border-radius:20px;padding:5px 9px}
+.hotel-photo-controls button{width:36px;height:36px;display:grid;place-items:center}
+.hotel-photo-controls span{font-size:12px}
+.jet-stay .jet-ticket-body{display:grid;gap:8px;flex:1;min-width:0;padding:16px 18px}
+.jet-stay .jet-ticket-body header{margin:0;gap:8px;align-items:center}
+.jet-stay header>span{border:1px solid #cba333;background:#ffca1720;color:var(--h-gold);border-radius:10px}
+.jet-stay header h3{font-size:19px;min-width:0;overflow-wrap:anywhere}
+.jet-stay header small{background:var(--gold);color:#141948;white-space:normal;text-align:center;max-width:38%}
+.hotel-rating{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.hotel-stars{letter-spacing:2px;color:var(--h-gold,var(--bk-gold,#ffcb16))}
+.hotel-rating-score{padding:3px 8px;border:1px solid var(--h-line,var(--bk-line));border-radius:8px;color:var(--h-ink,var(--bk-ink))}
+.jet-stay :is(.hotel-result-location,.hotel-result-board,.hotel-result-room){display:flex;gap:7px;align-items:center;min-width:0;margin:0;color:var(--h-muted);overflow-wrap:anywhere}
+.hotel-result-room{border:1px solid var(--h-line);background:var(--h-soft);border-radius:11px;padding:10px}
+.hotel-result-room strong{color:var(--h-ink);font-size:15px}
+.jet-stay :is(.hotel-result-location,.hotel-result-board,.hotel-result-room,.jet-policy) svg{color:var(--h-gold);flex-shrink:0}
+.jet-stay .jet-policy{color:var(--h-muted);margin:0}
+.jet-stay .jet-ticket-foot{border-color:var(--h-line);padding:14px 18px;gap:8px}
+.jet-stay .jet-ticket-foot>div{min-width:0}
+.jet-stay .jet-ticket-foot b{color:var(--h-gold);font-size:clamp(17px,4.5vw,23px);overflow-wrap:anywhere}
+.jet-stay .jet-ticket-foot .primary{border-radius:30px;font-size:13px;white-space:normal;text-align:center;min-width:0;padding:10px 13px}
+.jet-stay .jet-ticket-foot::before,.jet-stay .jet-ticket-foot::after{background:#141948;border:1px solid var(--h-line)}
+.jet-stay .jet-rooms{border-color:var(--h-line)}
+.jet-stay .jet-rooms summary{background:var(--h-soft);color:var(--h-ink);padding:12px 18px}
+.jet-stay .jet-rooms>div{border-color:var(--h-line);padding:12px 18px;color:var(--h-ink)}
+.jet-stay .jet-rooms>div>div{gap:8px;color:var(--h-gold)}
+.jet-stay .jet-rooms button{white-space:normal;text-align:center;border-radius:22px}
+.nt-storefront .checkout-modal.hotel-checkout{display:grid;gap:12px;align-content:start;background:var(--h-bg);color:var(--h-ink);padding:16px 20px}
+.nt-storefront .checkout-modal.hotel-checkout .modal-header{position:relative;isolation:isolate;overflow:hidden;border:1px solid #5965ad;border-radius:20px;margin:0;padding:17px 15px;min-height:clamp(116px,25vw,165px);align-items:flex-start;background:#141948;color:#fff}
+.nt-storefront .hotel-checkout .modal-header::before{content:"";position:absolute;inset:0;z-index:-1;opacity:1;background:linear-gradient(90deg,transparent 0%,#14194822 29%,#141948e0 61%,#141948 100%),url('/cards/hotels.webp') left center/cover no-repeat,#141948}
+[dir=ltr] .nt-storefront .hotel-checkout .modal-header::before{transform:scaleX(-1)}
+.nt-storefront .hotel-checkout .modal-header>div{max-width:65%;margin-block:auto;min-width:0}
+.nt-storefront .hotel-checkout .modal-header h2{display:flex;align-items:center;gap:7px;font-size:clamp(19px,4.7vw,25px);line-height:1.35;overflow-wrap:anywhere}
+.nt-storefront .hotel-checkout .modal-header h2 svg{color:#ffcb16}
+.nt-storefront .hotel-checkout .modal-header p{margin-top:7px;color:#e0e5ff;font-size:13px;overflow-wrap:anywhere}
+.nt-storefront .hotel-checkout .modal-header button{background:#121842b8;border:1px solid #aeb8ef61;width:36px;height:36px;display:grid;place-items:center;flex-shrink:0}
+.nt-storefront .hotel-checkout .checkout-steps{grid-template-columns:repeat(3,minmax(0,1fr));padding:9px 0 6px}
+.nt-storefront .hotel-checkout .checkout-steps .active span{background:#ffcb16;color:#141948;border-color:#ffcb16}
+.nt-storefront .hotel-checkout .checkout-steps .active small{color:var(--h-gold)}
+.nt-storefront .hotel-checkout .checkout-steps .done span{color:var(--h-gold);background:var(--h-panel);border-color:var(--h-line)}
+.nt-storefront .hotel-checkout .checkout-summary{margin:0;padding:14px 16px;border:1px solid var(--h-line);background:var(--h-panel);border-radius:16px;color:var(--h-ink)}
+.hotel-checkout .checkout-summary strong{font-size:clamp(24px,6vw,32px);color:var(--h-ink)}
+.hotel-checkout .checkout-summary small{color:var(--h-muted)}
+.hotel-checkout .passenger-price-icon{color:var(--h-gold)}
+.hotel-review-content{display:grid;gap:12px;min-width:0}
+.hotel-property-card,.hotel-stay-ticket,.hotel-room-selected,.hotel-room-option,.hotel-payment-stay{border:1px solid var(--h-line);border-radius:17px;background:var(--h-panel);color:var(--h-ink);min-width:0}
+.hotel-property-card{overflow:hidden}
+.hotel-property-body{display:grid;gap:8px;padding:14px 16px}
+.hotel-property-body h3{font-size:22px;line-height:1.35;overflow-wrap:anywhere}
+.hotel-location,.hotel-section-heading,.hotel-condition,.hotel-room-selected p,.hotel-payment-stay p,.hotel-payment-stay h3{display:flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere}
+.hotel-location,.hotel-condition{color:var(--h-muted);font-size:13px}
+.hotel-section-heading{font-size:17px;line-height:1.4;margin:3px 0 0}
+.hotel-location svg,.hotel-section-heading svg,.hotel-condition svg,.hotel-room-selected svg,.hotel-payment-stay svg,.hotel-review-note svg{color:var(--h-gold);flex-shrink:0}
+.hotel-amenities{border-top:1px solid var(--h-line);padding-top:10px}
+.hotel-amenities h4{margin:0 0 7px;font-size:14px}
+.hotel-amenities>div{display:flex;gap:6px;flex-wrap:wrap}
+.hotel-amenities span{display:flex;gap:4px;align-items:center;padding:5px 8px;background:var(--h-soft);border-radius:8px;font-size:12px;overflow-wrap:anywhere;max-width:100%}
+.hotel-amenities svg{color:var(--h-gold)}
+.hotel-stay-ticket,.hotel-payment-stay{padding:15px 16px}
+.hotel-stay-ticket .hotel-stay-occupancy{border-top:1px dashed var(--h-line);padding-top:11px}
+.hotel-room-selected{padding:14px 16px;display:grid;gap:9px}
+.hotel-room-selected>div:first-child{display:flex;gap:8px;align-items:center}
+.hotel-room-selected>div:first-child strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.hotel-room-price{border-top:1px dashed var(--h-line);padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.hotel-room-price strong,.hotel-room-option>b{color:var(--h-gold);font-size:18px;overflow-wrap:anywhere}
+.hotel-room-option{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) 18px;align-items:center;gap:8px;padding:12px;text-align:start}
+.hotel-room-option>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.hotel-room-option small{color:var(--h-muted)}
+.hotel-room-option>b{max-width:120px}
+.hotel-room-option>svg{color:var(--h-gold)}
+.hotel-review-note{display:flex;gap:8px;align-items:flex-start;padding:12px;border-radius:12px;background:var(--h-soft);border:1px solid var(--h-line);font-size:13px;color:var(--h-muted)}
+.hotel-review-content .hotel-continue,.hotel-checkout .checkout-fields>.primary{border-radius:30px;min-height:50px;white-space:normal;background:linear-gradient(135deg,#4552d1,#2f3bab)}
+.hotel-checkout .hotel-policy{border:1px solid var(--h-line);background:var(--h-panel);color:var(--h-ink);border-radius:12px;padding:10px 13px;margin:0;font-size:13px}
+.hotel-checkout .hotel-policy p{overflow-wrap:anywhere}
+.hotel-checkout .hotel-property-fee{margin:0}
+.hotel-checkout .checkout-fields:not([hidden]){display:grid;gap:13px;margin:0}
+.hotel-checkout .checkout-fields .back-details{justify-self:start;margin:0}
+.nt-storefront .hotel-checkout :is(.passenger-contact,.passenger-card){background:var(--h-panel);border:1px solid var(--h-line);border-radius:16px;padding:14px;min-width:0;margin:0}
+.hotel-checkout :is(.passenger-contact h3,legend){display:flex;align-items:center;gap:7px;color:var(--h-ink);font-weight:750;font-size:17px}
+.hotel-checkout legend{padding:0 6px}
+.hotel-checkout :is(.passenger-contact h3,legend,.passenger-input,.phone-number) svg{color:var(--h-gold)}
+.nt-storefront .hotel-checkout .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;margin:12px 0 0}
+.hotel-checkout .form-field{min-width:0;gap:6px;font-size:12px;color:var(--h-ink)}
+.hotel-checkout .full-field{grid-column:1/-1}
+.nt-storefront .hotel-checkout .form-field :is(input,select){width:100%;height:48px;min-width:0;background:var(--h-soft);border:1px solid var(--h-line);border-radius:10px;color:var(--h-ink);font-size:16px;padding:9px 10px}
+.hotel-checkout .form-field input::placeholder{color:var(--h-muted);font-size:12px}
+.nt-storefront .hotel-checkout .passenger-input input{padding-inline-start:34px}
+.hotel-checkout .passenger-phone{height:48px;border:1px solid var(--h-line);border-radius:10px;background:var(--h-soft);display:flex;align-items:center;min-width:0;--p-line:var(--h-line);--p-ink:var(--h-ink);--p-gold:var(--h-gold)}
+.nt-storefront .hotel-checkout .phone-country select{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.nt-storefront .hotel-checkout .phone-number input{border:0;background:transparent;height:44px;padding:4px;flex:1;min-width:0}
+.hotel-checkout .consent{margin:0;align-items:start}
+.hotel-payment-stay{display:grid;gap:12px}
+.hotel-payment-stay h3{font-size:18px}
+.hotel-payment-stay p{font-size:14px;color:var(--h-muted)}
+.hotel-receipt{--h-line:var(--bk-line);--h-gold:var(--bk-gold);--h-ink:var(--bk-ink);--h-muted:var(--bk-muted)}
+.hotel-receipt .booking-ticket-head h2{display:flex;gap:7px;align-items:center}
+.hotel-receipt .booking-ticket-head svg{color:var(--bk-gold)}
+.hotel-receipt-stay{display:grid;gap:12px;padding:14px 0}
+.hotel-receipt-stay p{display:flex;gap:7px;align-items:center;overflow-wrap:anywhere}
+.hotel-receipt-stay p svg{color:var(--bk-gold)}
+.hotel-receipt-stay .hotel-stay-occupancy{margin-top:0}
+.nt-storefront .booking-status-page .hotel-booking-card .cancel-title::before{background-image:linear-gradient(90deg,transparent 0%,#141948a0 33%,#141948 73%),url('/cards/hotels.webp')}
+@media(max-width:760px){
+ .nt-storefront .checkout-modal.hotel-checkout{padding:10px 12px 18px;min-height:100dvh;border-radius:0}
+ .nt-storefront .hotel-checkout .modal-header{min-height:112px}
+ .jet-hotel-results .jet-results-hero{min-height:150px;padding:14px 9px}
+ .jet-hotel-results .jet-results-hero-copy{width:62%}
+ .jet-hotel-results .jet-results-hero .jet-tools button{font-size:11px;padding:7px 9px}
+ .jet-stay .jet-ticket-body,.jet-stay .jet-ticket-foot{padding-inline:13px}
+}
+@media(max-width:355px){
+ .nt-storefront .hotel-checkout .form-grid{grid-template-columns:minmax(0,1fr)}
+ .hotel-room-option{grid-template-columns:minmax(0,1fr) minmax(0,auto) 16px;padding:9px}
+ .hotel-room-option>b{font-size:14px;max-width:93px}
+ .hotel-dates{gap:5px}
+ .hotel-dates small{font-size:11px}
+ .hotel-dates b{font-size:12px}
+ .hotel-night-count b{font-size:11px}
+ .jet-stay header h3{font-size:16px}
+}
+
+/* Customer accounts retain the navy / gold storefront identity. */
+.nt-storefront .customer-header-link{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #ffffff30;color:#fff;border-radius:999px;min-height:44px;padding:0 12px;white-space:nowrap;font-size:13px;font-weight:650}
+.nt-storefront .customer-header-link svg,.nt-storefront .customer-header-link.signed-in{color:#ffca0b}
+.customer-page{max-width:760px;margin:auto}
+.customer-account-card{display:grid;gap:18px;max-width:680px;margin:18px auto;padding:24px;border:1px solid var(--line);border-radius:24px}
+.customer-account-heading{display:flex;align-items:center;gap:12px;min-width:0}
+.customer-account-heading h2{margin:0;font-size:23px}
+.customer-account-heading p{margin:4px 0;color:var(--muted);overflow-wrap:anywhere}
+.customer-icon{background:#ffca0b;color:#171c46;border-radius:15px;display:grid;place-items:center;width:48px;height:48px;flex-shrink:0}
+.customer-form{display:grid;gap:15px}
+.customer-form .form-field{min-width:0}
+.customer-form input{width:100%;min-height:48px}
+.customer-auth-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;color:var(--accent)}
+.customer-auth-links button{border:0;background:none;color:inherit;text-decoration:underline;padding:4px 0;font:inherit;cursor:pointer}
+.customer-auth-links a{text-decoration:underline}
+.customer-notice{color:var(--green);overflow-wrap:anywhere}
+.customer-signout{margin-block:12px}
+@media(max-width:760px){.nt-storefront .customer-header-link{width:34px;height:34px;min-height:34px;padding:0;flex-shrink:0}.nt-storefront .customer-header-link span{display:none}.customer-account-card{padding:18px}}
+@media(max-width:420px){.nt-storefront .header-controls{gap:4px}.nt-storefront .jet-brand{gap:4px}.nt-storefront .jet-brand>span{font-size:13px}.nt-storefront .jet-brand img{width:29px;height:29px}}
+@media(max-width:350px){.nt-storefront .customer-header-link{width:30px;height:30px;min-height:30px}.nt-storefront .jet-brand>span{font-size:11px}}
+@media(max-width:355px){
+ .nt-storefront .nav-wrap .header-controls :is(.theme-toggle,.currency-select,.language,.menu-toggle,.customer-header-link){width:30px;height:30px;min-width:30px;min-height:30px;flex:0 0 30px}
+ .nt-storefront .nav-wrap .header-controls .currency-select select,.nt-storefront .nav-wrap .header-controls .language{font-size:10px}
+ .nt-storefront .nav-wrap .jet-brand{gap:4px;flex-shrink:0}
+ .nt-storefront .nav-wrap .jet-brand img{width:24px;height:24px}
+ .nt-storefront .nav-wrap .jet-brand>span{font-size:11px}
+}
+
+/* Account icon first in the header, gold, with a security-first dropdown. */
+.nt-storefront .account-menu{position:relative;order:-1;flex-shrink:0}
+.nt-storefront .account-menu .customer-header-link{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:linear-gradient(145deg,#ffd94d,#ffca0b);border-color:#ffca0b;color:#171c46;box-shadow:0 6px 18px #ffca0b40}
+.nt-storefront .account-menu .customer-header-link svg{color:#171c46}
+.nt-storefront .account-dropdown{position:absolute;top:calc(100% + 12px);inset-inline-start:0;width:min(320px,calc(100vw - 24px));background:#171c46;border:1px solid #ffffff30;border-radius:20px;box-shadow:0 24px 60px #00000080;padding:10px;z-index:80;display:grid;gap:2px;color:#fff}
+.nt-storefront .account-dropdown-security{display:flex;gap:11px;align-items:flex-start;background:#ffffff0d;border:1px solid #ffca0b40;border-radius:14px;padding:13px;margin-bottom:8px}
+.nt-storefront .account-dropdown-security svg{color:#ffca0b;flex-shrink:0;margin-top:2px}
+.nt-storefront .account-dropdown-security strong{display:block;font-size:15px;line-height:1.5}
+.nt-storefront .account-dropdown-security small{display:block;color:#c6cdea;font-size:12.5px;line-height:1.7;margin-top:3px}
+.nt-storefront .account-dropdown :is(a,button){display:flex;align-items:center;gap:11px;width:100%;text-align:start;padding:12px 13px;border-radius:12px;font-size:15px;font-weight:600;color:#fff;background:none;border:0;cursor:pointer;font:inherit}
+.nt-storefront .account-dropdown :is(a,button) svg{color:#ffca0b;flex-shrink:0}
+.nt-storefront .account-dropdown :is(a,button):hover{background:#ffffff14}
+.nt-storefront .account-dropdown .account-dropdown-logout{color:#ff8a8a;border-top:1px solid #ffffff1f;border-radius:0 0 12px 12px;margin-top:6px;padding-top:14px}
+.nt-storefront .account-dropdown .account-dropdown-logout svg{color:#ff8a8a}
+@media(max-width:760px){.nt-storefront .account-menu .customer-header-link{width:38px;height:38px;min-height:38px}}
+@media(max-width:355px){.nt-storefront .account-menu .customer-header-link{width:32px;height:32px;min-height:32px}}
+
+/* «حسابي» unified with the dark navy / gold checkout identity. */
+.customer-page .customer-account-card{background:#1b2150;border:1px solid #ffffff26;color:#fff;box-shadow:0 24px 60px #00000055}
+.customer-page .customer-account-heading h2{color:#fff}
+.customer-page .customer-account-heading p{color:#c6cdea}
+.customer-page .customer-notice{color:#ffca0b;display:flex;gap:7px;align-items:flex-start;line-height:1.8}
+.customer-page .customer-section{background:#141948;border:1px solid #ffffff26;border-radius:20px;padding:20px;display:grid;gap:15px;scroll-margin-top:110px}
+.customer-page .customer-section>h3{display:flex;align-items:center;gap:9px;font-size:20px;color:#fff;margin:0}
+.customer-page .customer-section>h3 svg,.customer-page .customer-section h4 svg{color:#ffca0b}
+.customer-page .customer-section h4{display:flex;align-items:center;gap:8px;font-size:16px;color:#fff;margin:0}
+.customer-page .customer-form .form-field{color:#e8ecfa}
+.customer-page .customer-form :is(input,select){background:#10143c;border:1px solid #ffffff30;color:#fff;border-radius:13px;min-height:52px;padding:10px 14px}
+.customer-page .customer-form :is(input,select):focus{outline:2px solid #ffca0b;border-color:#ffca0b}
+.customer-page .customer-form select option{color:#171c46}
+.customer-page .customer-form small{color:#c6cdea}
+.customer-page .customer-save{min-height:52px;border-radius:14px;font-size:16px}
+.customer-page .customer-section .secondary,.customer-page .customer-logout{background:#ffffff0d;border:1px solid #ffffff30;color:#fff;border-radius:13px;min-height:50px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.customer-page .customer-logout{color:#ff8a8a}
+.customer-page .customer-auth-links{color:#ffca0b}
+@media(max-width:760px){.customer-page .customer-section{padding:16px;border-radius:17px}}
+
+/* Fix: account controls first in the header; dropdown stays inside the phone screen. */
+.nt-storefront .nav-wrap .header-controls{order:-1}
+.nt-storefront .nav-wrap .nav-links{order:1}
+.nt-storefront .nav-wrap>.jet-brand{order:2}
+.nt-storefront{overflow-x:clip}
+@media(max-width:760px){
+ .nt-storefront .account-dropdown{position:fixed;top:74px;inset-inline:12px;width:auto;max-height:calc(100dvh - 96px);overflow:auto}
+}
+
+/* Phase 06: booking management and service requests, existing theme tokens. */
+.nt-storefront .nt-booking-filters{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin:0 0 12px}
+.nt-storefront .nt-booking-filters button{display:flex;align-items:center;justify-content:center;gap:8px;flex:1 1 98px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font-weight:700;font-size:13px}
+.nt-storefront .nt-booking-filters button[aria-pressed=true]{background:#141948;color:#fff;border-color:#141948}
+.nt-storefront .nt-booking-filters button b{font-size:12px;padding:1px 6px;border-radius:20px;background:#febf02;color:#141948}
+.nt-storefront .nt-booking-service{width:100%;min-width:0;display:grid;gap:10px}
+.nt-storefront .nt-service-body{display:grid;gap:12px;min-width:0}
+.nt-storefront .nt-service-section{display:grid;gap:10px;border:1px solid var(--bk-line,var(--line));border-radius:14px;padding:14px;background:var(--bk-panel,var(--surface));min-width:0}
+.nt-storefront .nt-service-section h3{display:flex;align-items:center;gap:8px;font-size:16px}
+.nt-storefront .nt-service-section h3 svg{color:#d39c00}
+.nt-storefront .nt-service-section textarea,.ad-root .ad-field textarea{font:inherit;width:100%;border:1px solid var(--line,#c9cdd5);border-radius:8px;padding:10px;min-height:94px;resize:vertical;background:var(--surface);color:inherit}
+.nt-storefront .nt-service-section ul{padding-inline-start:24px;margin:0}
+.nt-storefront .nt-itinerary-row,.nt-storefront .nt-service-request{display:grid;gap:6px;padding:10px;border:1px solid var(--bk-line,var(--line));border-radius:10px;min-width:0;overflow-wrap:anywhere}
+.nt-storefront .nt-service-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.nt-storefront .nt-service-status{border-radius:20px;padding:3px 9px;background:#febf02;color:#141948;font-size:12px;font-weight:700}
+.nt-storefront .nt-service-response,.ad-root .nt-admin-service-response{padding:10px;margin-top:5px;border-inline-start:3px solid #febf02;background:var(--bk-soft,var(--surface));border-radius:8px}
+.nt-storefront .nt-service-request p,.nt-service-text{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:420px){.nt-storefront .nt-service-section{padding:12px}.nt-storefront .nt-booking-filters button{flex-basis:84px}}

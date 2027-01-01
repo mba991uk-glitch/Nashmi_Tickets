@@ -1,0 +1,62 @@
+"use client";
+import {useEffect,useState} from "react";
+import {AlertTriangle,CheckCircle2,Clock,ShieldCheck,ClipboardList,CreditCard,Coins,RefreshCw,Info} from "lucide-react";
+import {usePreferences} from "./Preferences";
+import {verifiedTransfer,type CancellationDetails,type Quote,type Destination} from "@/server/booking/cancellation-model";
+import {refundBalance,type FlightFinancials} from "@/server/booking/refund-financials";
+import type {Money} from "@/server/pricing/money";
+export type CancellationOffer=Quote&{token:string};
+function MoneyText({value}:{value:Money|null|undefined}){const {t,lang}=usePreferences();return value?<b dir="ltr">{new Intl.NumberFormat(lang==="ar"?"ar-JO":"en",{style:"currency",currency:value.currency,currencyDisplay:"code",numberingSystem:"latn"}).format(value.amount)}</b>:<span>{t("لم يحدده المزود","Not yet reported")}</span>}
+function DestinationText({value}:{value:Destination}){const {t}=usePreferences();return <>{({original_payment:t("وسيلة الدفع الأصلية","Original payment method"),agency_deposit:t("رصيد الوكالة – مراجعة الدعم","Agency balance – support review"),voucher:t("قسيمة سفر","Travel voucher"),bsp_settlement:t("تسوية عبر الوكالة","Agency settlement"),manual:t("معالجة يدوية","Manual processing"),unknown:t("بانتظار تحديد المزود","Awaiting provider determination")})[value]}</>}
+function FinancialAmounts({booked,refund,penalty,financials,admin=false,final=false}:{booked:Money;refund:Money|null|undefined;penalty:Money|null|undefined;financials?:FlightFinancials;admin?:boolean;final?:boolean}){
+ const {t}=usePreferences(),balance=refundBalance(booked,refund,penalty,financials);
+ const rows:[string,Money|null|undefined,boolean?][]=[
+  [t("إجمالي الحجز","Booking total"),booked,true],
+  [t("المبلغ المقبوض بحسب المزود","Payment captured as reported by provider"),balance.captured],
+  ...(financials?.baggage?[[t("الأمتعة ضمن سعر الحجز","Baggage included in booking price"),financials.baggage] as [string,Money]]:[]),
+  [final?t("رسوم الإلغاء المبلغ عنها","Reported cancellation fees"):t("رسوم الإلغاء المقدرة","Estimated cancellation fees"),penalty,true],
+  ...(balance.difference?[[balance.captured?t("فرق المبلغ المقبوض عن الاسترداد","Difference between captured payment and refund"):t("فرق إجمالي الحجز عن الاسترداد","Difference between booking total and refund"),balance.difference] as [string,Money]]:[]),
+  ...(balance.unallocated?[[t("فرق غير مفصل في بيانات المزود","Difference not itemized by provider"),balance.unallocated] as [string,Money]]:[])
+ ];
+ return <><dl className="cancel-amounts">{rows.filter(([,,customer])=>admin||customer).map(([label,value])=><div key={label}><dt>{label}</dt><dd><MoneyText value={value}/></dd></div>)}<div className="cancel-total"><dt>{final?t("مبلغ الاسترداد المبلغ عنه","Reported refund amount"):t("الاسترداد المحتمل","Potential refund")}</dt><dd><MoneyText value={refund}/></dd></div></dl>
+ {admin&&Boolean(balance.bookingDifference?.amount)&&<p className="cancel-warning">{t("يوجد فرق بين إجمالي الحجز والمبلغ المقبوض المسجل لدى المزود","The booking total differs from the captured payment reported by the provider")}: <MoneyText value={balance.bookingDifference}/>. {t("لا يمثل هذا الفرق رسوم إلغاء مؤكدة.","This is not a confirmed cancellation fee.")}</p>}
+ {admin&&balance.unallocated&&<p>{t("الفرق غير المفصل ليس رسمًا إضافيًا مؤكدًا. لا تُعد تكلفة الأمتعة وحدها دليلًا على عدم قابليتها للاسترداد.","The unitemized difference is not a confirmed extra fee. Baggage cost alone does not establish whether it is refundable.")}</p>}
+ {admin&&balance.inconsistent&&<p className="cancel-warning" role="alert">{t("مبالغ المزود لا تتطابق حسابيًا وتحتاج إلى مراجعة.","Provider amounts do not reconcile and require review.")}</p>}
+ {admin&&!balance.captured&&<p>{t("لم يورد المزود مبلغ القبض بشكل مستقل. المقارنة مبنية على إجمالي الحجز.","The provider has not independently reported the captured amount. This comparison uses the booking total.")}</p>}</>
+}
+export function CancellationReview({quote,busy,close,refresh,confirm,changed=false,admin=false}:{quote:CancellationOffer;busy:boolean;close:()=>void;refresh:()=>void;confirm:()=>void;changed?:boolean;admin?:boolean}){
+ const {t}=usePreferences(),[consent,setConsent]=useState(false),[now,setNow]=useState(Date.now());
+ useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[]);
+ const remaining=Math.max(0,Math.ceil((quote.expiresAt-now)/1000));
+ const label=quote.eligibility==="full"?t("قابلة للاسترداد بالكامل","Fully refundable"):quote.eligibility==="partial"?t("قابلة للاسترداد جزئيًا","Partially refundable"):t("غير قابلة للاسترداد","Non-refundable");
+ return <section className="cancel-review" aria-label={t("شروط الإلغاء","Cancellation conditions")}>
+ <div className="cancel-title"><ShieldCheck size={25}/><h3>{t("مراجعة الإلغاء والاسترداد","Review cancellation & refund")}</h3></div>
+ {changed&&<p className="cancel-warning" role="alert">{t("حدّث المزود شروط الإلغاء. راجع المبلغ الجديد وأكد من جديد.","The provider updated the terms. Review the new amount and confirm again.")}</p>}
+ <div className={"cancel-eligibility "+quote.eligibility}><Coins size={19}/><b>{label}</b></div>
+ <FinancialAmounts booked={quote.paid} refund={quote.refund} penalty={quote.penalty} financials={quote.financials} admin={admin}/>
+ {quote.refund.amount>0&&<p className="cancel-destination"><CreditCard size={19}/>{t("طريقة الاسترداد المتوقعة","Expected refund destination")}: <DestinationText value={quote.destination}/></p>}
+ <p className="cancel-warning"><AlertTriangle size={18}/>{t("قد يتغير المبلغ النهائي. لا يمكن التراجع عن الإلغاء بعد تأكيده.","The final amount may change. Cancellation is irreversible.")}</p>
+ <p className="cancel-expiry"><Clock size={17}/>{remaining?t("العرض صالح لمدة","Quote valid for")+" "+Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0"):t("انتهت صلاحية العرض. حدّث الشروط.","Quote expired. Refresh the terms.")}</p>
+ <label className="cancel-consent"><input type="checkbox" checked={consent} disabled={!remaining||busy} onChange={e=>setConsent(e.target.checked)}/><span>{t("قرأت الشروط وأوافق على الإلغاء والرسوم والنتيجة المحتملة الموضحة أعلاه.","I have read and accept the cancellation terms, fees and potential outcome above.")}</span></label>
+ <div className="cancel-buttons"><button type="button" className="secondary" disabled={busy} onClick={close}>{t("الاحتفاظ بالحجز","Keep booking")}</button>{remaining?<button type="button" className="danger" disabled={busy||!consent} onClick={confirm}>{t("تأكيد إلغاء الحجز","Confirm cancellation")}</button>:<button type="button" className="primary" disabled={busy} onClick={refresh}>{t("تحديث شروط الإلغاء","Refresh cancellation quote")}</button>}</div>
+ </section>
+}
+export function CancellationProgress({details,status,paymentStatus,admin=false,onRefresh,busy=false}:{details:CancellationDetails|null|undefined;status:string;paymentStatus:string;admin?:boolean;onRefresh?:()=>void;busy?:boolean}){
+ const {t,lang}=usePreferences();if(!["CANCEL_PENDING","CANCELLED"].includes(status))return null;
+ const cancelled=status==="CANCELLED",issued=paymentStatus==="REFUND_ISSUED"&&!!details&&verifiedTransfer(details),none=paymentStatus==="NO_REFUND";
+ const stamp=(d:string|null|undefined)=>d?new Date(d).toLocaleString(lang==="ar"?"ar-JO":"en"):null;
+ const steps=[{title:cancelled&&!details?.requestedAt?t("إلغاء أبلغ عنه المزود","Cancellation reported by provider"):t("استلام طلب الإلغاء","Cancellation requested"),done:!!details?.requestedAt||cancelled,date:details?.requestedAt},{title:t("تأكيد الإلغاء لدى المزود","Provider cancellation confirmed"),done:cancelled,date:details?.confirmedAt},{title:none?t("لا يوجد مبلغ قابل للاسترداد","No refundable amount"):t("تحديد مبلغ الاسترداد","Refund amount determination"),done:cancelled&&(!!details?.final?.refund),date:null},{title:none?t("أُغلقت عملية الاسترداد","Refund process closed"):t("تأكيد إصدار الاسترداد","Provider refund issuance confirmed"),done:issued||none,date:details?.refundIssuedAt}];
+ const age=Date.now()-Date.parse((cancelled?details?.confirmedAt:details?.requestedAt)??"");
+ const late=admin&&!issued&&!none&&age>(cancelled?7:1)*86400000;
+ return <section className="cancel-progress"><div className="cancel-title"><ClipboardList size={25}/><h3>{t("متابعة الإلغاء والاسترداد","Cancellation & refund tracking")}</h3></div>{!admin&&<div className={"cancel-eligibility "+(issued||none?"full":"partial")}>{issued||none?<CheckCircle2 size={19}/>:<Clock size={19}/>}<b>{issued?t("أكد المزود إصدار الاسترداد","Provider confirmed refund issuance"):none?t("لا يوجد مبلغ مسترد","No refund due"):cancelled?t("الاسترداد قيد المراجعة","Refund under review"):t("الإلغاء قيد المتابعة","Cancellation in progress")}</b></div>}<ol>{steps.map((s,i)=><li className={s.done?"complete":""} key={i}>{s.done?<CheckCircle2 size={21}/>:<Clock size={21}/>}<div><b>{s.title}</b>{s.date&&<small>{stamp(s.date)}</small>}</div></li>)}</ol>
+ {(admin||!cancelled)&&details?.quote&&<p>{t("الاسترداد المحتمل عند الطلب","Estimated refund at request")}: <MoneyText value={details.quote.refund}/></p>}
+ {cancelled&&(details?.quote?<FinancialAmounts booked={details.quote.paid} refund={details.final?.refund} penalty={details.final?.penalty} admin={admin} financials={details.financials??details.quote.financials} final/>:<dl className="cancel-amounts"><div><dt>{t("رسوم الإلغاء المبلغ عنها","Reported cancellation fees")}</dt><dd><MoneyText value={details?.final?.penalty}/></dd></div><div className="cancel-total"><dt>{t("مبلغ الاسترداد المبلغ عنه","Reported refund amount")}</dt><dd><MoneyText value={details?.final?.refund}/></dd></div></dl>)}
+ {!none&&details?.final&&<p className="cancel-destination"><CreditCard size={19}/>{t("وجهة الاسترداد","Refund destination")}: <DestinationText value={details.final.destination}/></p>}
+ {!cancelled?<p className="cancel-status-note"><Info size={19}/>{t("ننتظر تأكيد المزود. لا ترسل طلب إلغاء آخر.","Awaiting provider confirmation. Do not submit another cancellation.")}</p>:issued?<p className="cancel-status-note is-issued"><CheckCircle2 size={19}/>{t("أكد المزود إصدار الاسترداد. قد يتأخر ظهوره في حسابك.","The provider confirmed refund issuance. It may take additional time to appear in your account.")}</p>:none?<p className="cancel-status-note"><Info size={19}/>{t("أكد المزود عدم وجود مبلغ مسترد.","The provider reported no refundable amount.")}</p>:(paymentStatus==="REFUND_REVIEW"||paymentStatus==="REFUND_ISSUED"&&!issued)?<p className="cancel-status-note"><Info size={19}/>{t("مبلغ الاسترداد قيد المراجعة. لم يتأكد تحويله بعد.","The refund is under review. Transfer has not been confirmed.")}</p>:<p className="cancel-status-note"><Info size={19}/>{t("لم يثبت إصدار الاسترداد بعد. تتم متابعة الحالة تلقائيًا.","Refund issuance has not yet been verified. Status is checked automatically.")}</p>}
+ {cancelled&&details?.transferred&&<p>{t("حوالة الاسترداد المبلغ عنها من المزود","Refund transfer reported by provider")}: <MoneyText value={details.transferred}/></p>}
+ {admin&&!!details?.history?.length&&<details><summary>{t("سجل تغييرات الاسترداد","Refund change history")}</summary><div className="ad-list">{[...details.history].reverse().map((entry,i)=><div className="cancel-amounts" key={entry.at+"-"+i}><small>{stamp(entry.at)} · {entry.source==="customer_consent"?t("موافقة العميل","Customer consent"):entry.source==="cancel_response"?t("نتيجة الإلغاء","Cancellation response"):t("تحقق من المزود","Provider check")}</small><div><dt>{t("الاسترداد المبلغ عنه","Reported refund")}</dt><dd><MoneyText value={entry.refund}/></dd></div><div><dt>{t("الرسوم","Fees")}</dt><dd><MoneyText value={entry.penalty}/></dd></div><div><dt>{t("التحويل المبلغ عنه","Reported transfer")}</dt><dd><MoneyText value={entry.transferred}/></dd></div><small>{entry.paymentStatus}{entry.attention?" · "+entry.attention:""}</small></div>)}</div></details>}
+ {details?.checkedAt&&<small>{t("آخر تحقق","Last checked")}: {stamp(details.checkedAt)}</small>}{late&&<p className="cancel-warning">{t("متأخر – يحتاج متابعة الدعم","Overdue – support follow-up required")}</p>}
+ {!admin&&onRefresh&&<button type="button" className="secondary cancel-refresh" disabled={busy} onClick={onRefresh}><RefreshCw size={18}/>{t("تحديث الحالة","Refresh status")}</button>}
+ {admin&&details?.attention&&<p className="cancel-warning">{t("تحتاج العملية إلى مراجعة نتيجة المزود.","Provider outcome requires review.")}</p>}
+ </section>
+}
