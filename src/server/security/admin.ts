@@ -10,7 +10,7 @@ import {eq} from "drizzle-orm";
 import {can,permissions,type AdminRole,type AdminPermission} from "../admin/roles";
 import {audit} from "../admin/audit";
 import {ownerAccess,matchesOwnerAccess,persistOwnerAccess} from "./admin-owner-access";
-import {validatePassword} from "./password";
+import {validateAdminAccess} from "./password";
 function bytes(base32:string){let bits=0,value=0;const out:number[]=[];for(const c of base32){const index="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c);if(index<0)throw new Error("INVALID_SECRET");value=(value<<5)|index;bits+=5;if(bits>=8){out.push((value>>>(bits-8))&255);bits-=8}}return Buffer.from(out)}
 export function totp(secret:string,step:number){
  const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(step));const digest=createHmac("sha1",bytes(secret)).update(counter).digest();const offset=digest[digest.length-1]&15;return ((digest.readUInt32BE(offset)&0x7fffffff)%1000000).toString().padStart(6,"0")
@@ -51,9 +51,9 @@ export async function adminLogout(owner:string){const a=await adminPrincipal(own
 // Rotation requires a live owner session and fresh MFA, not just possession of a session cookie.
 export async function changeOwnerAccess(owner:string,current:string,next:string,confirmation:string,otp:string){
  const actor=await requireAdmin(owner,"staff");if(actor.id!=="owner"||actor.role!=="owner")throw new AppError("ACCESS_DENIED",403);
- if(current.length<20||current.length>200||next.length<20||next.length>200||!/^\d{6}$/.test(otp))throw new AppError("INVALID_INPUT");
+ if(current.length<4||current.length>200||next.length<4||next.length>200||!/^\d{6}$/.test(otp))throw new AppError("INVALID_INPUT");
  if(next!==confirmation)throw new AppError("PASSWORD_MISMATCH");
- validatePassword(next);
+ validateAdminAccess(next);
  await limit("admin-access-rotation:owner",5,300);
  const state=await ownerAccess(),jar=await cookies();
  const session=JSON.parse(unsign(jar.get("nt_admin")?.value)??"null");

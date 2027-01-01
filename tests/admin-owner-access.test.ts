@@ -29,6 +29,24 @@ beforeEach(async()=>{await pg.exec("DELETE FROM admin_owner_access; DELETE FROM 
 afterEach(()=>vi.restoreAllMocks());
 
 describe("owner credential rotation",()=>{
+ it("allows four-digit owner keys, preserves leading zeros, and rejects shorter keys without changing staff requirements",async()=>{
+  const pin="0372",pin2="5831";
+  const login=(access:string,code:string,username="owner")=>adminRoute(new Request("https://admin.nashmitickets.com/api/admin/login",{method:"POST",body:JSON.stringify({access,otp:code,username})}),"admin/login",browser);
+  await login(original,otp());
+  await expect(request(browser,input(original,"372",fresh()))).rejects.toThrow("INVALID_INPUT");
+  await expect(request(browser,input(original,"abcd",otp()))).rejects.toThrow("ADMIN_ACCESS_WEAK");
+  expect(await (await request(browser,input(original,pin,otp()))).json()).toEqual({ok:true});
+  expect(mock.cookies.has("nt_admin")).toBe(false);
+  await expect(login("372",fresh())).rejects.toThrow("INVALID_INPUT");
+  await expect(login("0373",otp())).rejects.toThrow("ACCESS_DENIED");
+  expect(await (await login(pin,otp())).json()).toMatchObject({role:"owner"});
+  expect(await (await request(browser,input(pin,pin2,fresh()))).json()).toEqual({ok:true});
+  await expect(login(pin,fresh())).rejects.toThrow("ACCESS_DENIED");
+  expect(await (await login(pin2,otp())).json()).toMatchObject({role:"owner"});
+  await expect(login(pin2,fresh(),"staffer")).rejects.toThrow("INVALID_INPUT");
+  expect((await pg.query("SELECT access_hash FROM admin_owner_access")).rows).toEqual([{access_hash:expect.stringMatching(/^scrypt-v1\$/)}]);
+ },20000);
+
  it("rotates using the current key and fresh MFA, revokes all owner sessions, and stores only a salted digest",async()=>{
   await adminLogin(original,otp(),browser);const first=mock.cookies.get("nt_admin")!;
   await adminLogin(original,fresh(),"second-browser");const second=mock.cookies.get("nt_admin")!;

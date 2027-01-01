@@ -27,13 +27,13 @@ const ok=(payload:unknown)=>Response.json(payload,{headers:{"Cache-Control":"no-
 async function row(id:string){const [b]=await db().select().from(bookings).where(eq(bookings.id,id));if(!b)throw new AppError("NOT_FOUND",404);return b}
 export async function adminRoute(req:Request,path:string,owner:string){
  const m=req.method,q=new URL(req.url).searchParams;
- if(path==="admin/login"&&m==="POST"){const b=parse(z.object({access:z.string().min(20).max(200),otp:z.string().regex(/^\d{6}$/),username:z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,32}$/).default("owner")}),await body(req));await limit("admin-ip:"+(req.headers.get("cf-connecting-ip")??"local"),8,300);return ok(await adminLogin(b.access,b.otp,owner,b.username))}
+ if(path==="admin/login"&&m==="POST"){const b=parse(z.object({access:z.string().min(4).max(200),otp:z.string().regex(/^\d{6}$/),username:z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,32}$/).default("owner")}),await body(req));if(b.username!=="owner"&&b.access.length<20)throw new AppError("INVALID_INPUT");await limit("admin-ip:"+(req.headers.get("cf-connecting-ip")??"local"),8,300);return ok(await adminLogin(b.access,b.otp,owner,b.username))}
  if(path==="admin/logout"&&m==="POST"){await adminLogout(owner);return ok({ok:true})}
  const actor=await requireAdmin(owner);const need=(p:Parameters<typeof can>[1])=>{if(!can(actor.role,p))throw new AppError("ACCESS_DENIED",403)};
  const page=()=>parse(pageSchema,q.get("page")??undefined),query=()=>parse(listQuerySchema,Object.fromEntries(q));
  if(path==="admin/change-access"&&m==="POST"){
   if(actor.id!=="owner"||actor.role!=="owner")throw new AppError("ACCESS_DENIED",403);
-  const key=z.string().min(20).max(200),b=parse(z.object({current:key,next:key,confirmation:key,otp:z.string().regex(/^\d{6}$/)}).strict(),await body(req));
+  const key=z.string().min(4).max(200),b=parse(z.object({current:key,next:key,confirmation:key,otp:z.string().regex(/^\d{6}$/)}).strict(),await body(req));
   await changeOwnerAccess(owner,b.current,b.next,b.confirmation,b.otp);return ok({ok:true});
  }
  if(path==="admin/me"&&m==="GET")return ok({...actor,permissions:permissions(actor.role),environment:config().sandbox?"sandbox":"production"});

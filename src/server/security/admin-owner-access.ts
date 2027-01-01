@@ -5,7 +5,7 @@ import {db} from "@/database/db";
 import {adminOwnerAccess} from "@/database/schema";
 import {AppError} from "../errors";
 import {hash} from "./session";
-import {makePasswordHash,verifyPassword} from "./password";
+import {makeAdminAccessHash,verifyPassword} from "./password";
 
 const sha=(value:string)=>createHash("sha256").update(value).digest("hex");
 export function equalAccess(a:string,b:string){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
@@ -31,7 +31,7 @@ export async function matchesOwnerAccess(state:OwnerAccess,access:string){
 // recovery. The audit event is committed atomically, and contains no credentials.
 export async function persistOwnerAccess(state:OwnerAccess,next:string){
  if(equalAccess(sha(next),state.bootstrap)||await matchesOwnerAccess(state,next))throw new AppError("ADMIN_ACCESS_REUSED");
- const digest=await makePasswordHash(next),revision=randomUUID(),auditId=randomUUID();
+ const digest=await makeAdminAccessHash(next),revision=randomUUID(),auditId=randomUUID();
  const r=await db().execute(sql`WITH saved AS (
   INSERT INTO admin_owner_access(id,bootstrap_fingerprint,access_hash,revision)
   SELECT 'owner',${state.fingerprint},${digest},${revision}::uuid WHERE ${state.revision}::uuid IS NULL
