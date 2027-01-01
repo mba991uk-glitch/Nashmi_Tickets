@@ -2,7 +2,8 @@ import { cookies } from "next/headers";
 import { createHmac,randomBytes,timingSafeEqual,randomInt } from "node:crypto";
 import { config } from "@/config/env";
 import { AppError } from "../errors";
-const equal=(a:string,b:string)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)};
+export const equalSecret=(a:string,b:string)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)};
+const equal=equalSecret;
 const secret=()=>{const v=config().SESSION_SECRET;if(!v)throw new AppError("NOT_CONFIGURED",503);return v};
 export function hash(value:string){return createHmac("sha256",secret()).update(value).digest("hex")}
 export function sign(value:string){return Buffer.from(value).toString("base64url")+"."+hash(value)}
@@ -10,7 +11,11 @@ export function unsign(input:string|undefined){
  if(!input||input.length>4096)return null;const [encoded,sig,...rest]=input.split(".");if(!encoded||!sig||rest.length)return null;
  const value=Buffer.from(encoded,"base64url").toString();return equal(hash(value),sig)?value:null
 }
-const opts=()=>({httpOnly:true,sameSite:"lax" as const,path:"/",secure:config().APP_URL.startsWith("https://")});
+// `Secure` must not depend on a single env value: a wrong APP_URL in production
+// would silently downgrade every cookie, including the admin session.
+const secureCookies=()=>process.env.NODE_ENV==="production"||config().APP_URL.startsWith("https://");
+export const cookieOptions=(sameSite:"lax"|"strict"="lax")=>({httpOnly:true,sameSite,path:"/",secure:secureCookies()});
+const opts=()=>cookieOptions();
 export async function session(){
  const jar=await cookies(); let token=unsign(jar.get("nt_session")?.value);
  if(!token){token=randomBytes(32).toString("hex");jar.set("nt_session",sign(token),{...opts(),maxAge:86400*30})}

@@ -73,9 +73,9 @@ export async function cancellationWebhook(req:Request){
  }
  if(confirmation.includes(event.event_name)){
   // An event is only a signal. Reconcile from the provider API; never create a booking or charge.
-  if(b.status==="BOOKING_PENDING"||b.status==="CONFIRMED"||b.status==="PAYMENT_PENDING"&&["AWAITING_CUSTOMER","PAYMENT_REVIEW"].includes(b.paymentStatus)){
+  if(b.status==="BOOKING_PENDING"||b.status==="CONFIRMED"||(b.status==="PAYMENT_PENDING"&&["AWAITING_CUSTOMER","PAYMENT_REVIEW"].includes(b.paymentStatus))){
    const updated=await reconcile(b,undefined,pid);
-   if(updated.status==="PAYMENT_PENDING"||updated.status==="BOOKING_PENDING"&&(event.event_name==="flight.book.confirmed"||event.event_name==="booking.book"))throw new AppError("SERVICE_UNAVAILABLE",503);
+   if(updated.status==="PAYMENT_PENDING"||(updated.status==="BOOKING_PENDING"&&(event.event_name==="flight.book.confirmed"||event.event_name==="booking.book")))throw new AppError("SERVICE_UNAVAILABLE",503);
   }
   await remember();return {ok:true};
  }

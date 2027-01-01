@@ -8,6 +8,10 @@ export async function hotelInvoice(b:InvoiceBooking):Promise<Response>{
  const key=config().NUITEE_API_KEY;
  if(!key)throw new AppError("INVOICE_UNAVAILABLE",503);
  const url=new URL("https://api.wlbl.cloud/v1/invoices/"+encodeURIComponent(b.providerId));
+ // This endpoint accepts the key only as the documented `key` query parameter: a request
+ // with the same key in an `X-API-Key` header answers "Project not found" (verified against
+ // the live service), so tickets/invoices break without it. Mitigations kept here: the URL
+ // is never logged, redirects fail closed, and nothing is cached.
  url.searchParams.set("attachment","");url.searchParams.set("key",key);
  let r:Response;
  try{r=await fetch(url,{headers:{accept:"application/pdf"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(20000)})}catch{throw new AppError("INVOICE_UNAVAILABLE",503)}

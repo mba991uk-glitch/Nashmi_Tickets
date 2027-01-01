@@ -1,14 +1,14 @@
-import {createHash,randomUUID,timingSafeEqual} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
 import {eq,sql} from "drizzle-orm";
 import {config} from "@/config/env";
 import {db} from "@/database/db";
 import {adminOwnerAccess} from "@/database/schema";
 import {AppError} from "../errors";
-import {hash} from "./session";
+import {hash,equalSecret} from "./session";
 import {makeAdminAccessHash,verifyPassword} from "./password";
 
 const sha=(value:string)=>createHash("sha256").update(value).digest("hex");
-export function equalAccess(a:string,b:string){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
+export const equalAccess=equalSecret;
 
 // A fresh Cloudflare ADMIN_ACCESS_HASH is the out-of-band recovery mechanism.
 // A stored rotation is authoritative only for the bootstrap secret it replaced.

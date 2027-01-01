@@ -11,7 +11,7 @@ vi.mock("@/config/env",()=>({config:()=>({bookingAllowed:true,sandbox:true})}));
 vi.mock("../src/server/providers/nuitee/client",()=>({provider:mock.provider}));
 vi.mock("../src/server/booking/payment-verification",async importOriginal=>({...await importOriginal<typeof import("../src/server/booking/payment-verification")>(),inspectPayment:mock.inspect}));
 vi.mock("../src/server/email/send",()=>({bookingNotification:mock.notify}));
-vi.mock("../src/server/security/session",()=>({hash:(s:string)=>s,unseal:async(value:string)=>value==="secret"?"pi_demo_secret_value":({paymentPublishableKey:"pk_test_examplekey",contact:{email:"delivered@resend.dev",firstName:"Test",lastName:"User"},language:"en",passengers:[],guests:[]}),seal:async()=>"sandbox"}));
+vi.mock("../src/server/security/session",()=>({hash:(s:string)=>s,equalSecret:(a:string,b:string)=>a===b,unseal:async(value:string)=>value==="secret"?"pi_demo_secret_value":({paymentPublishableKey:"pk_test_examplekey",contact:{email:"delivered@resend.dev",firstName:"Test",lastName:"User"},language:"en",passengers:[],guests:[]}),seal:async()=>"sandbox"}));
 import {finalize,reconcileDueBookings,paymentSession} from "../src/server/booking/service";
 let client:PGlite;
 beforeAll(async()=>{client=new PGlite();await client.exec(readFileSync("migrations/0001_init.sql","utf8"));await client.exec(readFileSync("migrations/0004_cancellations.sql","utf8"));mock.db=drizzle(client,{schema})},30000);

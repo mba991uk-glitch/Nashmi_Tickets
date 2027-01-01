@@ -19,10 +19,11 @@ import {settingsSchema,type SiteSettings} from "./settings-schema";
 import {listQuerySchema,listAdminBookings,overview,bookingDetail,customers,customerDetail,financialReport,listEmail,retryEmail,listAudit} from "./data";
 import {staffSchema,listStaff,createStaff,setStaffEnabled} from "./staff";
 import {cancel,cancelQuote,reconcile} from "../booking/service";
+import {boundedBody} from "../booking/webhook-auth";
 import {audit} from "./audit";
 const id=z.uuid(),pageSchema=z.coerce.number().int().min(1).max(10000).default(1);
 function parse<T>(s:z.ZodType<T>,raw:unknown){const result=s.safeParse(raw);if(!result.success)throw new AppError("INVALID_INPUT");return result.data}
-async function body(req:Request){const text=await req.text();if(text.length>100000)throw new AppError("INVALID_INPUT",413);try{return JSON.parse(text)}catch{throw new AppError("INVALID_INPUT")}}
+async function body(req:Request){const text=(await boundedBody(req,100000)).toString("utf8");try{return JSON.parse(text)}catch{throw new AppError("INVALID_INPUT")}}
 const ok=(payload:unknown)=>Response.json(payload,{headers:{"Cache-Control":"no-store"}});
 async function row(id:string){const [b]=await db().select().from(bookings).where(eq(bookings.id,id));if(!b)throw new AppError("NOT_FOUND",404);return b}
 export async function adminRoute(req:Request,path:string,owner:string){

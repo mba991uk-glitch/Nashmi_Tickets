@@ -1,7 +1,7 @@
-import {createHash,timingSafeEqual} from "node:crypto";
+import {createHash} from "node:crypto";
 import {AppError} from "../errors";
-
-export function equalSecret(a:string,b:string){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
+import {equalSecret} from "../security/session";
+export {equalSecret};
 // Nuitée calls this HMAC verification, but its documented wire algorithm is
 // SHA-512(raw bytes || shared secret || timestamp), NOT createHmac().
 export function validSignature(raw:Uint8Array,headers:Headers,secret:string,now=Date.now(),maxAge=300){

@@ -3,7 +3,7 @@ import {cookies} from "next/headers";
 import {and,eq,gt,lt,sql} from "drizzle-orm";
 import {db} from "@/database/db";
 import {customerAccounts as accounts,customerAuthSessions as sessions,customerSignupChallenges as challenges,customerAuthEvents as events,bookings} from "@/database/schema";
-import {hash,seal,unseal,customerCookieOptions,rotateCustomerOwner} from "./session";
+import {hash,seal,unseal,equalSecret,customerCookieOptions,rotateCustomerOwner} from "./session";
 import {makePasswordHash,verifyPassword,validatePassword} from "./password";
 import {sendEmail} from "../email/send";
 import {AppError} from "../errors";
@@ -35,12 +35,17 @@ export async function signupStart(email:string,password:string,lang:Language){
  validatePassword(password);const h=emailHash(email);await limit("signup-email:"+h,4,3600);
  if(await findAccount(h))return;
  const [pending]=await db().select().from(challenges).where(eq(challenges.emailHash,h)).limit(1);
- const keep=pending&&pending.expiresAt>new Date()&&pending.encryptedEmail&&pending.passwordHash?pending:null;
+ const keep=pending&&pending.expiresAt>new Date()&&pending.encryptedEmail?pending:null;
  const encryptedEmail=keep?keep.encryptedEmail!:await seal(email.trim().toLowerCase());
- const passwordHash=keep?keep.passwordHash!:await makePasswordHash(password);
+ // Always hash the password submitted now. Reusing a pending hash let anyone who
+ // pre-registered the address pick the password of the account the owner finally confirms.
+ const passwordHash=await makePasswordHash(password);
  const token=randomBytes(32).toString("hex"),digest=signupHash(token),expiresAt=new Date(Date.now()+600000);
  const [row]=await db().insert(challenges).values({emailHash:h,encryptedEmail,passwordHash,tokenHash:digest,expiresAt}).onConflictDoUpdate({target:challenges.emailHash,set:{encryptedEmail,passwordHash,tokenHash:digest,codeHash:null,attempts:0,expiresAt,sentAt:new Date()},where:lt(challenges.sentAt,new Date(Date.now()-60000))}).returning();
  if(!row)return;
+ // Only the writer that stored this token may mail it. The link and the password hash the
+ // account will be created from are written by the same statement, so they cannot diverge.
+ if(row.tokenHash!==digest)return;
  const url=new URL("/login",config().APP_URL);url.hash="confirm="+token;
  try{await sendEmail(email,lang==="ar"?"تأكيد إنشاء حساب Nashmi Tickets":"Confirm your Nashmi Tickets account",lang==="ar"?"رابط تأكيد التسجيل صالح لمدة 10 دقائق ويستخدم مرة واحدة:\n"+url.href:"This single-use registration confirmation link expires in 10 minutes:\n"+url.href,"signup/"+h+"/"+Date.now())}catch{await audit("signup_email_failed",h)}
 }
@@ -98,7 +103,7 @@ export async function emailChangeStart(identity:CustomerIdentity,newEmail:string
 }
 export async function emailChangeVerify(identity:CustomerIdentity,code:string,lang:Language){
  const a=await ownAccount(identity);await limit("email-change-verify:"+a.id,10,600);
- if(!a.pendingEmailEncrypted||!a.emailChangeCodeHash||!a.emailChangeExpiresAt||a.emailChangeExpiresAt<=new Date()||a.emailChangeCodeHash!==emailChangeCodeHash(a.id,code))throw new AppError("INVALID_CODE",403);
+ if(!a.pendingEmailEncrypted||!a.emailChangeCodeHash||!a.emailChangeExpiresAt||a.emailChangeExpiresAt<=new Date()||!equalSecret(a.emailChangeCodeHash,emailChangeCodeHash(a.id,code)))throw new AppError("INVALID_CODE",403);
  const email=await unseal<string>(a.pendingEmailEncrypted);
  if(await findAccount(emailHash(email)))throw new AppError("EMAIL_TAKEN",409);
  const token=randomBytes(32).toString("hex");

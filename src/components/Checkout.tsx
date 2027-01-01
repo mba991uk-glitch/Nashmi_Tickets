@@ -6,6 +6,7 @@ import {HotelDetails,HotelRoomBreakdown,StayDates,stayDate} from "./HotelDetails
 import {FlightDetails,matchingFares} from "./FlightDetails";
 import {FlightExtras,type ExtrasPayload} from "./FlightExtras";
 import {api} from "./api";
+import {PAYMENT_SDK_URL,PAYMENT_SDK_INTEGRITY,PAYMENT_SDK_CROSS_ORIGIN} from "./payment-sdk";
 import {usePreferences} from "./Preferences";
 import {errorLabel,statusLabel} from "@/translations";
 import type {Offer,OfferSummary} from "@/server/providers/nuitee/types";
@@ -17,7 +18,7 @@ declare global{interface Window{LiteAPIPayment?:new(config:Record<string,unknown
 import type {CancellationDetails} from "@/server/booking/cancellation-model";
 export type BookingView={id:string;kind:string;status:string;paymentStatus:string;ticketStatus:string;reference:string|null;price:Money;summary:OfferSummary;refund:Money|null;cancellation?:CancellationDetails|null;expiresAt?:string;createdAt?:string;paymentRevision?:string;confirmationEmailSent?:boolean};
 let sdkPromise:Promise<void>|undefined;
-function loadSDK(){if(window.LiteAPIPayment)return Promise.resolve();return sdkPromise??=new Promise<void>((resolve,reject)=>{const s=document.createElement("script");s.src="https://payment-wrapper.liteapi.travel/dist/liteAPIPayment.js?v=a1";s.onload=()=>resolve();s.onerror=()=>{sdkPromise=undefined;reject(new Error("PAYMENT_UNAVAILABLE"))};document.head.appendChild(s)})}
+function loadSDK(){if(window.LiteAPIPayment)return Promise.resolve();return sdkPromise??=new Promise<void>((resolve,reject)=>{const s=document.createElement("script");s.src=PAYMENT_SDK_URL;s.integrity=PAYMENT_SDK_INTEGRITY;s.crossOrigin=PAYMENT_SDK_CROSS_ORIGIN;s.onload=()=>resolve();s.onerror=()=>{sdkPromise=undefined;reject(new Error("PAYMENT_UNAVAILABLE"))};document.head.appendChild(s)})}
 export function PaymentForm({booking,onBegin,disabled,onBusyChange}:{booking:BookingView;onBegin?:()=>void;disabled?:boolean;onBusyChange?:(b:boolean)=>void}){const {t,lang,currency}=usePreferences();const [error,setError]=useState(""),[busy,setBusy]=useState(false),[started,setStarted]=useState(false);const lock=useRef(false),targetId="payment-"+useId().replace(/[^a-zA-Z0-9_-]/g,"");
  async function start(){if(lock.current||disabled)return;lock.current=true;setBusy(true);onBusyChange?.(true);setError("");try{await loadSDK();if(!window.LiteAPIPayment)throw new Error("PAYMENT_UNAVAILABLE");onBegin?.();const p=await api("payment",{bookingId:booking.id,revision:booking.paymentRevision});const returnUrl=new URL("/payment-return",location.origin);returnUrl.searchParams.set("id",booking.id);if(p.resumeStatus){location.assign(returnUrl.toString());return}const sdk=new window.LiteAPIPayment({publicKey:p.publicKey,appearance:{theme:"flat"},options:{business:{name:"Nashmi Tickets"}},targetElement:"#"+targetId,submitButton:{text:t("ادفع الآن","Pay now")},secretKey:p.secretKey,returnUrl:returnUrl.toString()});await sdk.handlePayment();setStarted(true)}catch(e){setError((e as Error).message);lock.current=false}finally{setBusy(false);onBusyChange?.(false)}}
  const charge=new Intl.NumberFormat(lang,{style:"currency",currency:booking.price.currency,currencyDisplay:"code",numberingSystem:"latn"}).format(booking.price.amount);

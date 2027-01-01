@@ -2,7 +2,7 @@ import {cookies} from "next/headers";
 import {createHash,createHmac,timingSafeEqual} from "node:crypto";
 import {config} from "@/config/env";
 import {AppError} from "../errors";
-import {sign,unsign,hash,unseal} from "./session";
+import {sign,unsign,hash,unseal,cookieOptions} from "./session";
 import {limit} from "./rate-limit";
 import {db} from "@/database/db";
 import {adminStaff} from "@/database/schema";
@@ -34,7 +34,7 @@ export async function adminLogin(access:string,otp:string,owner:string,username=
  try{await limit("admin-totp:"+id+":"+matched,1,100)}catch(e){if(ownerState&&e instanceof AppError&&e.code==="RATE_LIMIT")throw new AppError("INVALID_CODE",403);throw e}
  await audit(id,"auth.login",id);
  const payload=JSON.stringify({owner,id,version,expires:Date.now()+30*60000,configHash:ownerState?.sessionHash??hash(credential+":"+secret)});
- (await cookies()).set("nt_admin",sign(payload),{httpOnly:true,secure:c.APP_URL.startsWith("https://"),sameSite:"strict",path:"/",maxAge:1800});
+ (await cookies()).set("nt_admin",sign(payload),{...cookieOptions("strict"),maxAge:1800});
  return {id,name,role,permissions:permissions(role)}
 }
 export async function adminPrincipal(owner:string):Promise<AdminPrincipal|null>{

@@ -15,7 +15,8 @@ vi.mock("../src/server/providers/nuitee/client",()=>({provider:mock.provider}));
 import {signupStart,signupConfirm,loginCustomer,customerIdentity,logoutCustomer,resetStart,resetFinish,changePassword,getCustomerProfile,saveCustomerProfile,emailChangeStart,emailChangeVerify,emailChangeConfirm} from "../src/server/security/accounts";
 import {requestCode,verifyCode} from "../src/server/security/customer";
 import {session,hash,grantActiveBooking,activeBookingAllowed} from "../src/server/security/session";
-import {ownedBooking,listBookings,refresh,cancelQuote,finalize,paymentSession} from "../src/server/booking/service";
+import {pruneExpiredRecords} from "../src/server/maintenance";
+import {ownedBooking,listBookings,refresh,cancelQuote,finalize,paymentSession,publicBooking} from "../src/server/booking/service";
 import {GET,POST} from "../src/app/api/[...path]/route";
 let client:PGlite;
 beforeAll(async()=>{client=new PGlite();await client.exec("CREATE ROLE nashmi_runtime");for(const name of ["0001_init","0002_admin","0003_calendar","0004_cancellations","0005_customer_accounts","0006_customer_runtime_permissions","0007_customer_signup_link","0008_customer_profile","0009_booking_service_requests"])await client.exec(readFileSync("migrations/"+name+".sql","utf8"));mock.db=drizzle(client,{schema})},30000);
@@ -26,7 +27,7 @@ const addr=()=>randomUUID()+"@example.test";
 const emailHash=(e:string)=>hash("email:"+e);
 async function register(e:string){await signupStart(e,pwd,"en");const token=String(mock.send.mock.calls.at(-1)![2]).match(/#confirm=([a-f0-9]{64})/)![1];await signupConfirm(token)}
 async function row(e:string,owner:string){const id=randomUUID();await mock.db.insert(schema.bookings).values({id,owner,emailHash:emailHash(e),offerKey:id,kind:"flights",status:"CONFIRMED",paymentStatus:"CONFIRMED",price:"100",currency:"USD",markup:"0",reference:id,summary:{title:"Example flight",date:"2027-01-20"}});return id}
-async function request(path:string,body?:object){const req=new Request("https://nashmitickets.com/api/"+path,{method:body?"POST":"GET",headers:{origin:"https://nashmitickets.com"},...(body?{body:JSON.stringify(body)}:{})});return (body?POST:GET)(req,{params:Promise.resolve({path:path.split("?")[0].split("/")})})}
+async function request(path:string,body?:object|string,headers:Record<string,string>={}){const raw=body===undefined?undefined:typeof body==="string"?body:JSON.stringify(body);const req=new Request("https://nashmitickets.com/api/"+path,{method:raw===undefined?"GET":"POST",headers:{origin:"https://nashmitickets.com",...headers},...(raw===undefined?{}:{body:raw})});return (body===undefined?GET:POST)(req,{params:Promise.resolve({path:path.split("?")[0].split("/")})})}
 describe("customer account isolation",()=>{
  it("requires the email confirmation link, never reuses it, and stores only salted hash and encrypted email",async()=>{const email=addr();await signupStart(email,pwd,"en");const text=String(mock.send.mock.calls.at(-1)![2]);const token=text.match(/#confirm=([a-f0-9]{64})/)![1];expect(text).not.toMatch(/^\d{6}$/);await expect(loginCustomer(email,pwd)).rejects.toThrow("INVALID_CREDENTIALS");await expect(signupConfirm("0".repeat(64))).rejects.toThrow("INVALID_SIGNUP_LINK");await signupConfirm(token);await expect(signupConfirm(token)).rejects.toThrow("INVALID_SIGNUP_LINK");const identity=await customerIdentity(await session());expect(identity).toMatchObject({email,mode:"account"});const accounts=await mock.db.select().from(schema.customerAccounts);expect(accounts.at(-1).passwordHash).toMatch(/^scrypt-v1\$/);expect(accounts.at(-1).passwordHash).not.toContain(pwd);expect(accounts.at(-1).encryptedEmail).not.toContain(email);const expired=addr();await signupStart(expired,pwd,"en");const expiredToken=String(mock.send.mock.calls.at(-1)![2]).match(/#confirm=([a-f0-9]{64})/)![1];await client.query("update customer_signup_challenges set expires_at=now()-interval '1 minute' where email_hash=$1",[emailHash(expired)]);await expect(signupConfirm(expiredToken)).rejects.toThrow("INVALID_SIGNUP_LINK")},20000);
  it("blocks guest history and arbitrary direct IDs even with the same browser owner; allows current guest checkout grant",async()=>{const owner=await session(),id=await row(addr(),owner);expect((await request("bookings")).status).toBe(401);expect((await request("booking?id="+id)).status).toBe(401);expect((await request("cancel-quote",{bookingId:id})).status).toBe(401);await grantActiveBooking(owner,id);expect(await activeBookingAllowed(owner,id)).toBe(true);expect((await request("booking?id="+id)).status).toBe(200);expect((await request("bookings")).status).toBe(401)});
@@ -133,4 +134,97 @@ describe("customer account isolation",()=>{
   expect((await mock.db.select().from(schema.bookingServiceRequests).where(eq(schema.bookingServiceRequests.bookingId,id))).length).toBe(1);
  });
 
+});
+
+describe("hardening regressions",()=>{
+ it("creates the account with the password submitted last, never a pending one",async()=>{
+  const email=addr();
+  await signupStart(email,pwd,"en");
+  await client.query("update customer_signup_challenges set sent_at=now()-interval '2 minutes' where email_hash=$1",[emailHash(email)]);
+  await signupStart(email,newPwd,"en");
+  await signupConfirm(String(mock.send.mock.calls.at(-1)![2]).match(/#confirm=([a-f0-9]{64})/)![1]);
+  await expect(loginCustomer(email,pwd)).rejects.toThrow("INVALID_CREDENTIALS");
+  await loginCustomer(email,newPwd);
+ },30000);
+
+ it("issues one link for concurrent signup requests and binds it to the stored password",async()=>{
+  const email=addr();
+  await Promise.all([signupStart(email,pwd,"en"),signupStart(email,newPwd,"en")]);
+  // Only the request that owned the row may mail its link, so a concurrent pair sends one.
+  expect(mock.send).toHaveBeenCalledTimes(1);
+  const token=String(mock.send.mock.calls[0][2]).match(/#confirm=([a-f0-9]{64})/)![1];
+  await signupConfirm(token);
+  const opens=async(p:string)=>{try{await loginCustomer(email,p);return true}catch{return false}};
+  // Exactly the password stored with that link opens the account; the competing one does not.
+  expect([await opens(pwd),await opens(newPwd)].filter(Boolean)).toHaveLength(1);
+ },30000);
+
+ it("rejects a superseded link and a second confirmation of the same link",async()=>{
+  const email=addr();
+  await signupStart(email,pwd,"en");
+  const stale=String(mock.send.mock.calls.at(-1)![2]).match(/#confirm=([a-f0-9]{64})/)![1];
+  await client.query("update customer_signup_challenges set sent_at=now()-interval '2 minutes' where email_hash=$1",[emailHash(email)]);
+  await signupStart(email,newPwd,"en");
+  const fresh=String(mock.send.mock.calls.at(-1)![2]).match(/#confirm=([a-f0-9]{64})/)![1];
+  expect(fresh).not.toBe(stale);
+  await expect(signupConfirm(stale)).rejects.toThrow("INVALID_SIGNUP_LINK");
+  const results=await Promise.allSettled([signupConfirm(fresh),signupConfirm(fresh)]);
+  expect(results.filter(r=>r.status==="fulfilled")).toHaveLength(1);
+  const accounts=await mock.db.select().from(schema.customerAccounts).where(eq(schema.customerAccounts.emailHash,emailHash(email)));
+  expect(accounts).toHaveLength(1);
+  await expect(loginCustomer(email,pwd)).rejects.toThrow("INVALID_CREDENTIALS");
+  await loginCustomer(email,newPwd);
+ },30000);
+
+ it("keeps a ceiling that survives a rewritten address and a fresh cookie",async()=>{
+  mock.cookies.clear();
+  const verify={"cf-connecting-ip":"198.51.100.11"};
+  await request("verify",{offerToken:"v".repeat(40)},verify);
+  mock.cookies.clear();
+  await request("verify",{offerToken:"v".repeat(40)},{"cf-connecting-ip":"198.51.100.12"});
+  mock.cookies.clear();
+  await request("verify",{offerToken:"v".repeat(40)});
+  // Two spoofed addresses and a cookie-less caller all increment one shared counter, so no
+  // key rotation can escape it; the per-caller counters stay separate.
+  const counter=async(key:string)=>(await mock.db.select().from(schema.rateLimits).where(eq(schema.rateLimits.key,hash("limit:"+key))))[0]?.count;
+  expect(await counter("verify:global")).toBe(3);
+  expect(await counter("verify:198.51.100.11")).toBe(1);
+  expect(await counter("verify:198.51.100.12")).toBe(1);
+ });
+
+ it("budgets one-time codes per network address even when the cookie is discarded",async()=>{
+  const ip={"cf-connecting-ip":"203.0.113.7"},statuses:number[]=[];
+  for(const _ of [1,2,3,4]){mock.cookies.clear();statuses.push((await request("otp",{email:addr(),language:"en"},ip)).status)}
+  expect(statuses).toEqual([200,200,200,429]);
+ },30000);
+
+ it("refuses a checkout contact email that is not the verified identity",async()=>{
+  const verified=addr();await requestCode(verified,"en");await verifyCode(verified,mock.send.mock.calls.at(-1)![2]);
+  expect((await customerIdentity(await session()))!.mode).toBe("otp");
+  const contact={firstName:"Amir",lastName:"Nashmi",email:addr(),phoneCountryCode:"+962",phoneNumber:"790123456"};
+  const res=await request("checkout",{offerToken:"t".repeat(40),contact,passengers:[],guests:[],accepted:true,language:"en"});
+  expect(res.status).toBe(403);expect((await res.json()).error).toBe("ACCOUNT_EMAIL_REQUIRED");
+ },30000);
+
+ it("never returns the provider commission to the customer",async()=>{
+  const owner=await session(),id=randomUUID();
+  await mock.db.insert(schema.bookings).values({id,owner,emailHash:emailHash(addr()),offerKey:id,kind:"hotels",status:"CONFIRMED",paymentStatus:"CONFIRMED",price:"100",currency:"USD",markup:"0",summary:{title:"Example stay",commission:{amount:7.5,currency:"USD"}}});
+  const [b]=await mock.db.select().from(schema.bookings).where(eq(schema.bookings.id,id));
+  const published=publicBooking(b);
+  expect(published.summary.commission).toBeUndefined();
+  expect(JSON.stringify(published)).not.toContain("7.5");
+ });
+
+ it("prunes expired bookkeeping rows and keeps live ones",async()=>{
+  const live=randomUUID(),dead=randomUUID();
+  await mock.db.insert(schema.rateLimits).values([{key:live,count:1,expiresAt:new Date(Date.now()+3600000)},{key:dead,count:1,expiresAt:new Date(Date.now()-3*86400000)}]);
+  await pruneExpiredRecords();
+  const keys=(await mock.db.select().from(schema.rateLimits)).map((r:any)=>r.key);
+  expect(keys).toContain(live);expect(keys).not.toContain(dead);
+ });
+
+ it("rejects an oversized body instead of buffering it whole",async()=>{
+  const res=await request("search",JSON.stringify({padding:"x".repeat(200000)}));
+  expect(res.status).toBe(413);
+ });
 });

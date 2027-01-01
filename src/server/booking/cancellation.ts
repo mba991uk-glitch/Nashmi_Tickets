@@ -6,7 +6,7 @@ import {db} from "@/database/db";
 import {bookings,bookingEvents,cancellationQuotes} from "@/database/schema";
 import {config} from "@/config/env";
 import {AppError} from "../errors";
-import {hash} from "../security/session";
+import {hash,equalSecret} from "../security/session";
 import {provider} from "../providers/nuitee/client";
 import {flightQuote,hotelRefund,makeQuote,sameQuote,initialDetails,cancellationOutcome,recordRefundObservation,verifiedTransfer,type RefundObservation,type Quote} from "./cancellation-model";
 import {notifyCancellation} from "../email/cancellation";
@@ -82,7 +82,7 @@ export async function requestCancellation(b:Row,token:string){
  if(["CANCEL_PENDING","CANCELLED"].includes(b.status))return {booking:b};
  if(!eligible(b))throw new AppError("QUOTE_UNAVAILABLE",409);
  const [q]=await db().select().from(cancellationQuotes).where(eq(cancellationQuotes.bookingId,b.id));
- if(!q||q.token!==hash(token)||q.expiresAt.getTime()<=Date.now()||!(q.quote as Quote).paid)throw new AppError("QUOTE_UNAVAILABLE",409);
+ if(!q||!equalSecret(q.token,hash(token))||q.expiresAt.getTime()<=Date.now()||!(q.quote as Quote).paid)throw new AppError("QUOTE_UNAVAILABLE",409);
  const fresh=await readQuote(b);
  if(!sameQuote(q.quote as Quote,fresh))return {quoteChanged:true as const,quote:await storeQuote(b,fresh)};
  const lease=new Date(Date.now()+180000);

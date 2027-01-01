@@ -32,3 +32,26 @@ it("permits public storefront without a preview cookie only with explicit public
  vi.stubEnv("APP_URL","https://nashmitickets.com");vi.stubEnv("PUBLIC_SITE_ENABLED","true");vi.stubEnv("PREVIEW_ACCESS_CODE","test-preview-12345678");
  try{expect(await previewAuthorized()).toBe(true);vi.stubEnv("PUBLIC_SITE_ENABLED","false");vi.stubEnv("PREVIEW_ACCESS_CODE","");expect(await previewAuthorized()).toBe(false)}finally{vi.unstubAllEnvs()}
 });
+
+it("pins the payment provider script that receives the payment client secret",async()=>{
+ const {PAYMENT_SDK_URL,PAYMENT_SDK_INTEGRITY,PAYMENT_SDK_CROSS_ORIGIN}=await import("../src/components/payment-sdk");
+ // A versionless or unpinned script could be replaced upstream and read the client secret.
+ expect(PAYMENT_SDK_URL).toMatch(/^https:\/\/payment-wrapper\.liteapi\.travel\/dist\/liteAPIPayment\.js\?v=[\w.-]+$/);
+ expect(PAYMENT_SDK_INTEGRITY).toMatch(/^sha384-[A-Za-z0-9+/]{64}$/);
+ expect(PAYMENT_SDK_CROSS_ORIGIN).toBe("anonymous");
+});
+
+it("keeps the payment SDK origin allowed by the shipped CSP and security headers",async()=>{
+ const config=(await import("../next.config")).default as {headers?:()=>Promise<{source:string;headers:{key:string;value:string}[]}[]>};
+ const rules=(await config.headers!()).find(r=>r.source==="/:path*")!.headers;
+ const header=(name:string)=>rules.find(h=>h.key===name)?.value??"";
+ const {PAYMENT_SDK_URL}=await import("../src/components/payment-sdk");
+ const origin=new URL(PAYMENT_SDK_URL).origin;
+ const scriptSrc=header("Content-Security-Policy").split(";").map(d=>d.trim()).find(d=>d.startsWith("script-src"))!;
+ // An SRI-pinned script is still blocked if the shipping policy drops its origin.
+ expect(scriptSrc).toContain(origin);
+ expect(header("Content-Security-Policy")).toContain("object-src 'none'");
+ expect(header("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+ expect(header("Strict-Transport-Security")).toContain("max-age=");
+ expect(header("X-Content-Type-Options")).toBe("nosniff");
+});

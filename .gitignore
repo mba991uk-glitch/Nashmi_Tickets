@@ -12,3 +12,4 @@ coverage/
 *.tsbuildinfo
 .vinext/
 .cloudflare/
+next-env.d.ts

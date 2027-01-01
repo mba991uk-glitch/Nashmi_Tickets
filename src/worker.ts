@@ -5,6 +5,7 @@ import {adminOriginRedirect} from "./admin-origin";
 import {reconcileDueBookings} from "./server/booking/service";
 import {retryProviderUpdates} from "./server/booking/provider-updates";
 import {reconcileDueCancellations} from "./server/booking/cancellation";
+import {pruneExpiredRecords} from "./server/maintenance";
 export default {
  ...handler,
  async fetch(request:Request,env:{ASSETS:{fetch(request:Request):Promise<Response>}},ctx:Parameters<typeof handler.fetch>[2]){
@@ -18,5 +19,5 @@ export default {
   }
   return handler.fetch(request,env,ctx);
  },
- async scheduled(){const jobs=await Promise.allSettled([reconcileDueCancellations(),reconcileDueBookings(),retryProviderUpdates(),retryDueEmails(),processDocumentJobs(),sendTravelReminders(),recoverNewNotifications()]);for(const job of jobs)if(job.status==="rejected")console.warn("scheduled_operation_failed")},
+ async scheduled(){const jobs=await Promise.allSettled([reconcileDueCancellations(),reconcileDueBookings(),retryProviderUpdates(),retryDueEmails(),processDocumentJobs(),sendTravelReminders(),recoverNewNotifications(),pruneExpiredRecords()]);for(const job of jobs)if(job.status==="rejected")console.warn("scheduled_operation_failed")},
 };

@@ -11,7 +11,7 @@ vi.mock("@/database/db",()=>({db:()=>mock.db}));
 vi.mock("@/config/env",()=>({config:()=>({bookingAllowed:true,sandbox:true})}));
 vi.mock("../src/server/providers/nuitee/client",()=>({provider:mock.provider}));
 vi.mock("../src/server/email/cancellation",()=>({notifyCancellation:mock.notify}));
-vi.mock("../src/server/security/session",()=>({hash:(s:string)=>s}));
+vi.mock("../src/server/security/session",()=>({hash:(s:string)=>s,equalSecret:(a:string,b:string)=>a===b}));
 import {quoteCancellation,requestCancellation,reconcileCancellation,reconcileDueCancellations} from "../src/server/booking/cancellation";
 const paid={amount:100,currency:"JOD"};
 function quote(n=80,fee=20){return {confidence:"estimated",expiresAt:new Date(Date.now()+300000).toISOString(),isRefundable:n>0,isVoidable:false,refund:{display:{amount:n,currency:"JOD"}},penalty:{display:{amount:fee,currency:"JOD"}},destination:"original_payment"}}
