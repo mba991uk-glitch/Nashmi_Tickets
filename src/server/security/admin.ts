@@ -27,11 +27,11 @@ export async function adminLogin(access:string,otp:string,owner:string,username=
   id=staff.id;name=staff.displayName;role=staff.role as AdminRole;credential=staff.accessHash;secret=await unseal<string>(staff.encryptedTotp);version=staff.version;
  }
  if(!credential||!secret)throw new AppError("ADMIN_UNAVAILABLE",503);
- await limit("admin-auth:"+owner,5,300);
+ if(!ownerState)await limit("admin-auth:"+owner,5,300);
  const actual=createHash("sha256").update(access).digest("hex");
  const step=Math.floor(Date.now()/30000);const matched=[step-1,step,step+1].find(s=>eqSafe(totp(secret!,s),otp));
  if(matched===undefined||!(ownerState?await matchesOwnerAccess(ownerState,access):eqSafe(actual,credential.toLowerCase())))throw new AppError("ACCESS_DENIED",403);
- await limit("admin-totp:"+id+":"+matched,1,100);
+ try{await limit("admin-totp:"+id+":"+matched,1,100)}catch(e){if(ownerState&&e instanceof AppError&&e.code==="RATE_LIMIT")throw new AppError("INVALID_CODE",403);throw e}
  await audit(id,"auth.login",id);
  const payload=JSON.stringify({owner,id,version,expires:Date.now()+30*60000,configHash:ownerState?.sessionHash??hash(credential+":"+secret)});
  (await cookies()).set("nt_admin",sign(payload),{httpOnly:true,secure:c.APP_URL.startsWith("https://"),sameSite:"strict",path:"/",maxAge:1800});

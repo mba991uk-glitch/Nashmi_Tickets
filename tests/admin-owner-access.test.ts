@@ -29,6 +29,17 @@ beforeEach(async()=>{await pg.exec("DELETE FROM admin_owner_access; DELETE FROM 
 afterEach(()=>vi.restoreAllMocks());
 
 describe("owner credential rotation",()=>{
+ it("does not lock out the owner after repeated login attempts, without allowing authenticator replay or changing staff limits",async()=>{
+  const login=(access:string,code:string,username="owner")=>adminRoute(new Request("https://admin.nashmitickets.com/api/admin/login",{method:"POST",body:JSON.stringify({access,otp:code,username})}),"admin/login",browser);
+  for(let i=0;i<10;i++)await expect(login(original,wrongOtp())).rejects.toThrow("ACCESS_DENIED");
+  expect(await (await login(original,otp())).json()).toMatchObject({role:"owner"});
+  await expect(login(original,otp())).rejects.toThrow("INVALID_CODE");
+  expect(await (await login(original,fresh())).json()).toMatchObject({role:"owner"});
+  const staffId=randomUUID();await mock.db.insert(schema.adminStaff).values({id:staffId,username:"staffer",displayName:"Staff",role:"viewer",accessHash:sha(original),encryptedTotp:await seal(secret)});
+  for(let i=0;i<5;i++)await expect(login(original,wrongOtp(),"staffer")).rejects.toThrow("ACCESS_DENIED");
+  await expect(login(original,fresh(),"staffer")).rejects.toThrow("RATE_LIMIT");
+ },20000);
+
  it("allows four-digit owner keys, preserves leading zeros, and rejects shorter keys without changing staff requirements",async()=>{
   const pin="0372",pin2="5831";
   const login=(access:string,code:string,username="owner")=>adminRoute(new Request("https://admin.nashmitickets.com/api/admin/login",{method:"POST",body:JSON.stringify({access,otp:code,username})}),"admin/login",browser);
