@@ -11,7 +11,7 @@ import {db} from "@/database/db";
 import {bookings} from "@/database/schema";
 import {config} from "@/config/env";
 import {AppError} from "../errors";
-import {adminLogin,adminLogout,requireAdmin} from "../security/admin";
+import {adminLogin,adminLogout,requireAdmin,changeOwnerAccess} from "../security/admin";
 import {limit} from "../security/rate-limit";
 import {permissions,can} from "./roles";
 import {getSettings,saveSettings} from "./settings";
@@ -31,6 +31,11 @@ export async function adminRoute(req:Request,path:string,owner:string){
  if(path==="admin/logout"&&m==="POST"){await adminLogout(owner);return ok({ok:true})}
  const actor=await requireAdmin(owner);const need=(p:Parameters<typeof can>[1])=>{if(!can(actor.role,p))throw new AppError("ACCESS_DENIED",403)};
  const page=()=>parse(pageSchema,q.get("page")??undefined),query=()=>parse(listQuerySchema,Object.fromEntries(q));
+ if(path==="admin/change-access"&&m==="POST"){
+  if(actor.id!=="owner"||actor.role!=="owner")throw new AppError("ACCESS_DENIED",403);
+  const key=z.string().min(20).max(200),b=parse(z.object({current:key,next:key,confirmation:key,otp:z.string().regex(/^\d{6}$/)}).strict(),await body(req));
+  await changeOwnerAccess(owner,b.current,b.next,b.confirmation,b.otp);return ok({ok:true});
+ }
  if(path==="admin/me"&&m==="GET")return ok({...actor,permissions:permissions(actor.role),environment:config().sandbox?"sandbox":"production"});
  if(path==="admin/dashboard"&&m==="GET"){need("overview");const d=await overview();return ok({...d,recent:can(actor.role,"bookings")?d.recent:[]})}
  if(path==="admin/service-requests"&&m==="GET"){need("operations");return ok(await adminServiceQueue(page(),parse(z.enum(requestStatuses).optional(),q.get("status")??undefined)))}
