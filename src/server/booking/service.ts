@@ -29,7 +29,7 @@ type Details=ReceiptDetails & {contact:CheckoutInput["contact"];guests:CheckoutI
 function data(j:any){return Array.isArray(j.data)?j.data[0]:j.data}
 async function ensureEnabled(kind:string){const c=config(),{value:s}=await getSettings();if(!c.bookingAllowed||!(kind==="flights"?s.flights:kind==="hotels"?s.hotels:false))throw new AppError("SERVICE_UNAVAILABLE",409)}
 function ensureSettlement(){if(!config().bookingAllowed)throw new AppError("SERVICE_UNAVAILABLE",409)}
-export function publicBooking(b:Row){return {id:b.id,kind:b.kind,status:b.status,paymentStatus:b.paymentStatus==="REFUND_ISSUED"&&(!b.cancellationDetails||!verifiedTransfer(b.cancellationDetails))?"REFUND_REVIEW":b.paymentStatus,ticketStatus:b.ticketStatus,reference:b.reference,price:{amount:Number(b.price),currency:b.currency},summary:{...(b.summary as StoredBookingSummary),providerPrivate:undefined,commission:undefined,providerUpdates:(b.summary as StoredBookingSummary).providerUpdates?{...(b.summary as StoredBookingSummary).providerUpdates,checkinSource:undefined}:undefined},cancellation:b.cancellationDetails?{...b.cancellationDetails,providerAudit:undefined,history:undefined}:b.cancellationDetails,refund:b.refund===null?null:{amount:Number(b.refund),currency:b.refundCurrency},expiresAt:b.expiresAt,createdAt:b.createdAt,paymentRevision:b.transactionId?hash("payment:"+b.transactionId):undefined}}
+export function publicBooking(b:Row){return {id:b.id,kind:b.kind,status:b.status,paymentStatus:b.paymentStatus==="REFUND_ISSUED"&&(!b.cancellationDetails||!verifiedTransfer(b.cancellationDetails))?"REFUND_REVIEW":b.paymentStatus,ticketStatus:b.ticketStatus,reference:b.reference,price:{amount:Number(b.price),currency:b.currency},summary:{...(b.summary as StoredBookingSummary),providerPrivate:undefined,commission:undefined,financials:undefined,providerUpdates:(b.summary as StoredBookingSummary).providerUpdates?{...(b.summary as StoredBookingSummary).providerUpdates,checkinSource:undefined}:undefined},cancellation:b.cancellationDetails?{...b.cancellationDetails,providerAudit:undefined,history:undefined,financials:undefined,quote:b.cancellationDetails.quote?{...b.cancellationDetails.quote,financials:undefined}:null}:b.cancellationDetails,refund:b.refund===null?null:{amount:Number(b.refund),currency:b.refundCurrency},expiresAt:b.expiresAt,createdAt:b.createdAt,paymentRevision:b.transactionId?hash("payment:"+b.transactionId):undefined}}
 async function event(b:Row){await db().insert(bookingEvents).values({id:randomUUID(),bookingId:b.id,status:b.status,paymentStatus:b.paymentStatus})}
 async function patch(id:string,values:Partial<typeof bookings.$inferInsert>){const [b]=await db().update(bookings).set({...values,updatedAt:new Date()}).where(eq(bookings.id,id)).returning();await event(b);return b}
 export async function ownedBooking(id:string,owner:string,emailHash?:string){
@@ -367,8 +367,9 @@ export async function reconcileDueBookings(){
  }
 
 }
-export async function cancelQuote(id:string,owner:string,emailHash?:string){return quoteCancellation(await ownedBooking(id,owner,emailHash))}
-export async function cancel(id:string,token:string,owner:string,emailHash?:string){
+function customerQuote<T extends {financials?:unknown}>(quote:T){return {...quote,financials:undefined}}
+export async function cancelQuote(id:string,owner:string,emailHash?:string,admin=false){const quote=await quoteCancellation(await ownedBooking(id,owner,emailHash));return admin?quote:customerQuote(quote)}
+export async function cancel(id:string,token:string,owner:string,emailHash?:string,admin=false){
  const result=await requestCancellation(await ownedBooking(id,owner,emailHash),token);
- return "booking" in result&&result.booking?publicBooking(result.booking):result;
+ return "booking" in result&&result.booking?publicBooking(result.booking):!admin&&result.quote?{...result,quote:customerQuote(result.quote)}:result;
 }

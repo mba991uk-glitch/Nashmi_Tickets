@@ -69,7 +69,7 @@ export async function adminRoute(req:Request,path:string,owner:string){
  if(path==="admin/email"&&m==="GET"){need("email");return ok(await listEmail(page()))}
  if(path==="admin/email-retry"&&m==="POST"){need("email");const b=parse(z.object({bookingId:id}),await body(req));await limit("admin-email:"+actor.id,5,60);return ok(await retryEmail(actor.id,b.bookingId))}
  if(path==="admin/reconcile"&&m==="POST"){need("operations");const b=parse(z.object({bookingId:id}),await body(req));await limit("admin-reconcile:"+actor.id,8,60);await audit(actor.id,"booking.reconcile",b.bookingId);return ok(await reconcile(await row(b.bookingId)))}
- if(path==="admin/cancel-quote"&&m==="POST"){need("operations");const b=parse(z.object({bookingId:id}),await body(req));await limit("admin-cancel:"+actor.id,8,60);const r=await row(b.bookingId);await audit(actor.id,"booking.cancel_quote",b.bookingId);return ok(await cancelQuote(r.id,r.owner))}
- if(path==="admin/cancel"&&m==="POST"){need("operations");const b=parse(z.object({bookingId:id,token:id,confirm:z.literal(true)}),await body(req));await limit("admin-cancel:"+actor.id,8,60);const r=await row(b.bookingId);await audit(actor.id,"booking.cancel_requested",b.bookingId);return ok(await cancel(r.id,b.token,r.owner))}
+ if(path==="admin/cancel-quote"&&m==="POST"){need("operations");const b=parse(z.object({bookingId:id}),await body(req));await limit("admin-cancel:"+actor.id,8,60);const r=await row(b.bookingId);await audit(actor.id,"booking.cancel_quote",b.bookingId);return ok(await cancelQuote(r.id,r.owner,undefined,true))}
+ if(path==="admin/cancel"&&m==="POST"){need("operations");const b=parse(z.object({bookingId:id,token:id,confirm:z.literal(true)}),await body(req));await limit("admin-cancel:"+actor.id,8,60);const r=await row(b.bookingId);await audit(actor.id,"booking.cancel_requested",b.bookingId);return ok(await cancel(r.id,b.token,r.owner,undefined,true))}
  throw new AppError("NOT_FOUND",404);
 }

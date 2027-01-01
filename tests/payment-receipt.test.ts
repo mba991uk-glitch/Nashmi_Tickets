@@ -12,11 +12,11 @@ describe("Payment receipt",()=>{
  const d={contact:{firstName:"Test",lastName:"User",email:"test@example.com"},language:"en",passengers:[{firstName:"Example",lastName:"Traveler",documentNumber:"SECRET"}]};
  it("includes reference, charge currency, travel and passenger data without documents or ticket claim",()=>{const r=renderBookingEmail(b,d,"payment");expect(r.subject).toContain("booking request and payment received");for(const value of ["TEST-REF","191.40 USD","AMM","BER","Example Traveler","23kg","Seat 14A","Do not pay again","not a travel ticket"])expect(r.text).toContain(value);expect(r.text).not.toContain("SECRET")});
  it("uses Arabic for Arabic users and distinguishes ticket issuance",()=>{const r=renderBookingEmail({...b,status:"CONFIRMED",ticketStatus:"TICKETED"},{...d,language:"ar"},"confirmation");expect(r.subject).toContain("تأكيد حجز");expect(r.text).toContain("تم تأكيد الإصدار")});
- it("separates the booking total from provider-reported capture",()=>{
+ it("keeps internal provider capture out of customer receipts",()=>{
   const r=renderBookingEmail({...b,summary:{...(b.summary as object),financials:{captured:{amount:180.40,currency:"USD"}}}},d,"payment");
   expect(r.text).toContain("Booking total: 191.40 USD");
-  expect(r.text).toContain("Payment captured as reported by provider: 180.4 USD");
-  expect(r.text).toContain("differ");
+  expect(r.text).not.toContain("180.4");
+  expect(r.text).not.toContain("Payment captured as reported by provider");
  });
  it("acknowledges a pending request without falsely confirming the payment",()=>{
   const r=renderBookingEmail({...b,paymentStatus:"VERIFYING"},d,"pending");

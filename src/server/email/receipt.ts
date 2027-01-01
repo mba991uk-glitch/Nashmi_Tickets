@@ -1,4 +1,3 @@
-import {refundBalance} from "../booking/refund-financials";
 import type {OfferSummary} from "../providers/nuitee/types";
 export type ReceiptDetails={contact:{email:string;firstName:string;lastName:string};language:string;passengers?:{firstName:string;lastName:string}[];guests?:{firstName:string;lastName:string}[]};
 export type ReceiptBooking={id:string;kind:string;status:string;paymentStatus:string;ticketStatus:string;reference:string|null;price:string|number;currency:string;summary:unknown};
@@ -14,12 +13,6 @@ export function renderBookingEmail(b:ReceiptBooking,d:ReceiptDetails,kind:Notifi
   t("إجمالي الحجز","Booking total")+": "+b.price+" "+b.currency,
   t("الخدمة","Service")+": "+s.title+" "+(s.subtitle??""),
   t("تاريخ السفر","Travel date")+": "+s.date+(s.endDate?" – "+s.endDate:"")];
- if(b.kind==="flights"){
-  const balance=refundBalance({amount:Number(b.price),currency:b.currency},null,null,s.financials);
-  if(balance.captured)lines.push(t("المبلغ المقبوض بحسب المزود","Payment captured as reported by provider")+": "+balance.captured.amount+" "+balance.captured.currency);
-  else lines.push(t("لم يورد المزود مبلغ القبض بشكل مستقل عن سعر الحجز.","The provider has not independently reported the captured amount."));
-  if(balance.bookingDifference?.amount)lines.push(t("إجمالي الحجز والمبلغ المقبوض المسجل لدى المزود مختلفان. راجع الدعم إن اختلف كشف وسيلة الدفع.","The booking total and provider-reported captured amount differ. Contact support if your payment statement differs."));
- }
  for(const x of s.segments??[])lines.push([x.origin+" → "+x.destination,x.carrier+" "+x.flight,x.departure+" → "+x.arrival].join(" | "));
  if(names.length)lines.push(t("أسماء المسافرين","Travelers")+": "+names.map(x=>x.firstName+" "+x.lastName).join(", "));
  if(s.baggage?.length)lines.push(t("الأمتعة المشمولة","Included baggage")+": "+s.baggage.map(x=>[x.type,x.pieces!==undefined?x.pieces+" "+t("قطعة","pieces"):"",x.weight!==undefined?x.weight+" kg":""].filter(Boolean).join(" ")).join("; "));
