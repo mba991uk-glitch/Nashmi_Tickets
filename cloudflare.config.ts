@@ -2,7 +2,7 @@ import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
-    name: "nashmi-tickets-sandbox",
+    name: "nashmi-tickets",
     entrypoint: "./src/worker.ts",
     triggers: [triggers.scheduled({schedule: "*/2 * * * *"})],
     compatibilityDate: "2026-12-28",
@@ -18,7 +18,7 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       ADVENTURES_ENABLED: bindings.text("false"),
       APP_URL: bindings.text("https://nashmitickets.com"),
-      ADDITIONAL_APP_ORIGINS: bindings.text("https://nashmi-tickets-sandbox.dramajo33.workers.dev,https://admin.nashmitickets.com"),
+      ADDITIONAL_APP_ORIGINS: bindings.text("https://nashmi-tickets.m-b-a-991-uk.workers.dev,https://admin.nashmitickets.com"),
       FLIGHTS_ENABLED: bindings.text("true"),
       HOTELS_ENABLED: bindings.text("true"),
       LIVE_BOOKING_ENABLED: bindings.text("false"),
