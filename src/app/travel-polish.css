@@ -418,6 +418,23 @@
 .nt-storefront .flight-review .allowance svg,.nt-storefront .flight-review .fare-condition svg,.nt-storefront .flight-review .details-note svg{color:var(--review-gold);flex-shrink:0}
 .nt-storefront .flight-review .allowance p,.nt-storefront .flight-review .allowance small{color:var(--review-muted)}
 .nt-storefront .flight-review .fare-condition{align-items:center}
+.nt-storefront .flight-review .fare-terms-card{border:1px solid var(--review-line);border-radius:16px;background:var(--review-panel);color:var(--review-ink);padding:14px 16px;min-width:0}
+.nt-storefront .flight-review .fare-terms-card h3{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.fare-terms-rows{display:grid;grid-template-columns:minmax(0,1fr);margin:0}
+.fare-terms-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px;padding:12px 0;align-items:start}
+.fare-terms-row+.fare-terms-row{border-top:1px solid var(--review-line)}
+.fare-terms-row dt{display:flex;align-items:flex-start;gap:8px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.fare-terms-row dt svg,.fare-terms-extra summary svg{color:var(--review-gold);flex-shrink:0;margin-top:2px}
+.fare-terms-row dd{margin:0;min-width:0;font-size:13px;color:var(--review-muted);line-height:1.6;overflow-wrap:anywhere}
+.fare-terms-extra{border-top:1px solid var(--review-line);padding-top:10px;min-width:0}
+.fare-terms-extra h4,.fare-terms-extra summary{font-size:13px;color:var(--review-ink);font-weight:700;line-height:1.6;margin:0}
+.fare-terms-extra summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;min-height:44px;list-style:none}
+.fare-terms-extra summary::-webkit-details-marker{display:none}
+.fare-terms-extra[open] summary svg{transform:rotate(180deg)}
+.fare-terms-notes{display:grid;gap:7px;list-style:none;padding:0;margin:8px 0 0;min-width:0}
+.fare-terms-notes li{background:var(--review-soft);border-radius:9px;padding:9px 10px;color:var(--review-muted);font-size:13px;line-height:1.7;overflow-wrap:anywhere;white-space:pre-wrap;min-width:0;text-align:start}
+@media(max-width:360px){.fare-terms-row{grid-template-columns:minmax(0,1fr);gap:4px}.fare-terms-row dd{padding-inline-start:27px}}
+
 .nt-storefront .flight-review .fare-option{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,auto);gap:9px;min-height:64px}
 .nt-storefront .flight-review .fare-option>svg{color:var(--review-muted)}
 .nt-storefront .flight-review .fare-option>strong{border-inline-start:1px solid var(--review-line);padding-inline-start:10px;color:var(--review-ink);font-size:15px;white-space:normal;overflow-wrap:anywhere;max-width:125px}
