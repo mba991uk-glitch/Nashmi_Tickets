@@ -16,7 +16,7 @@ import {AppError,errorResponse} from "@/server/errors";
 import {authorizePreview,previewAuthorized,session,checkOrigin,hash,grantActiveBooking,activeBookingAllowed} from "@/server/security/session";
 import {limit} from "@/server/security/rate-limit";
 import {exchangeRates} from "@/server/pricing/fx";
-import {prebook,paymentSession,finalize,listBookings,ownedBooking,publicBooking,verifyOffer,cancelQuote,cancel,refresh,reconcile,getExtras,updateExtras,confirmExtras,reopenExtras} from "@/server/booking/service";
+import {prebook,paymentSession,finalize,listBookings,hideCustomerBooking,ownedBooking,publicBooking,verifyOffer,cancelQuote,cancel,refresh,reconcile,getExtras,updateExtras,confirmExtras,reopenExtras} from "@/server/booking/service";
 import {requestCode,verifyCode} from "@/server/security/customer";
 import {config} from "@/config/env";
 import {adminRoute} from "@/server/admin/routes";
@@ -99,6 +99,7 @@ async function dispatch(req:Request,context:{params:Promise<{path:string[]}>}){
   if(path==="payment"&&m==="POST"){const {bookingId,revision}=parse(z.object({bookingId:id,revision:z.string().length(64)}),await input(req));return ok(await paymentSession(bookingId,owner,revision,await scope(bookingId)))}
   if(path==="finalize"&&m==="POST"){const {bookingId}=parse(z.object({bookingId:id}),await input(req));return ok(await withBookingConfirmationEmail(await finalize(bookingId,owner,await scope(bookingId,true))))}
   if(path==="bookings"&&m==="GET")return ok({bookings:await withConfirmationEmail(await listBookings(owner,customer?.emailHash))});
+  if(path==="booking-hide"&&m==="POST"){if(!customer)throw new AppError("AUTH_REQUIRED",401);const {bookingId}=parse(z.object({bookingId:id}),await input(req));await hideCustomerBooking(bookingId,customer.emailHash);return ok({ok:true})}
   if(path==="booking-document"&&m==="GET"){if(!customer)throw new AppError("AUTH_REQUIRED",401);await limit("booking-document:"+customer.emailHash,8,60);const query=new URL(req.url).searchParams,bookingId=parse(id,query.get("id")),kind=parse(z.enum(["flight-confirmation","flight-ticket","hotel-voucher"]),query.get("kind"));return documentResponse(await travelDocument(await ownedBooking(bookingId,owner,customer.emailHash),kind),kind)}
   if(path==="hotel-invoice"&&m==="GET"){await limit("hotel-invoice:"+caller,6,60);const bookingId=parse(id,new URL(req.url).searchParams.get("id"));return await hotelInvoice(await ownedBooking(bookingId,owner,await scope(bookingId)))}
   // Service centre requires a verified email, never the temporary guest checkout grant.

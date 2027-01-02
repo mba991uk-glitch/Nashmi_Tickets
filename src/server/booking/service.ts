@@ -12,7 +12,7 @@ export {hotelRefund} from "./cancellation-model";
 import {randomUUID} from "node:crypto";
 import {and,eq,or,desc,sql,asc,lt,ne} from "drizzle-orm";
 import {db} from "@/database/db";
-import {bookings,bookingEvents,cancellationQuotes} from "@/database/schema";
+import {bookings,bookingEvents,cancellationQuotes,customerHiddenBookings} from "@/database/schema";
 import {config} from "@/config/env";
 import {getSettings} from "../admin/settings";
 import {AppError} from "../errors";
@@ -47,7 +47,15 @@ export function canRestartUnpaid(b:AttemptState,now=Date.now()){
 export async function listBookings(owner:string,emailHash?:string){
  if(!emailHash)throw new AppError("AUTH_REQUIRED",401); const ownership=eq(bookings.emailHash,emailHash);
  const visible=sql`NOT (${bookings.providerId} IS NULL AND ${bookings.reference} IS NULL AND ${bookings.ticketStatus}='NOT_ISSUED' AND ((${bookings.paymentStatus}='NONE' AND ${bookings.status} IN ('PREBOOK_FAILED','PRICE_CHANGED','EXTRAS_UNKNOWN')) OR (COALESCE(${bookings.expiresAt} <= now(),false) AND ((${bookings.status}='EXTRAS_PENDING' AND ${bookings.paymentStatus}='NONE') OR (${bookings.status}='PAYMENT_PENDING' AND ${bookings.paymentStatus}='READY')))))`;
- return (await db().select().from(bookings).where(and(ownership,visible)).orderBy(desc(bookings.createdAt)).limit(100)).map(publicBooking);
+ return (await db().select().from(bookings).where(and(ownership,visible,sql`NOT EXISTS (SELECT 1 FROM ${customerHiddenBookings} WHERE ${customerHiddenBookings.bookingId}=${bookings.id} AND ${customerHiddenBookings.emailHash}=${bookings.emailHash})`)).orderBy(desc(bookings.createdAt)).limit(100)).map(publicBooking);
+}
+// Only a verified email can hide its own booking. The insert never changes booking state.
+export async function hideCustomerBooking(id:string,emailHash?:string){
+ if(!emailHash)throw new AppError("AUTH_REQUIRED",401);
+ const result=await db().execute(sql`WITH owned AS (SELECT id,email_hash FROM bookings WHERE id=${id} AND email_hash=${emailHash}),
+ hidden AS (INSERT INTO customer_hidden_bookings (booking_id,email_hash) SELECT id,email_hash FROM owned ON CONFLICT DO NOTHING RETURNING booking_id)
+ SELECT EXISTS (SELECT 1 FROM owned) AS owned`);
+ if(!result.rows[0]?.owned)throw new AppError("NOT_FOUND",404);
 }
 export function requiresPassport(requirements:any){return !["optional","not_required","none"].includes(String(requirements?.document??"").toLowerCase())}
 export async function verifyOffer(token:string,owner:string){

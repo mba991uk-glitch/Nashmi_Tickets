@@ -19,7 +19,7 @@ import {pruneExpiredRecords} from "../src/server/maintenance";
 import {ownedBooking,listBookings,refresh,cancelQuote,finalize,paymentSession,publicBooking} from "../src/server/booking/service";
 import {GET,POST} from "../src/app/api/[...path]/route";
 let client:PGlite;
-beforeAll(async()=>{client=new PGlite();await client.exec("CREATE ROLE nashmi_runtime");for(const name of ["0001_init","0002_admin","0003_calendar","0004_cancellations","0005_customer_accounts","0006_customer_runtime_permissions","0007_customer_signup_link","0008_customer_profile","0009_booking_service_requests","0015_support_email","0016_customer_service_workflow","0017_support_unread"])await client.exec(readFileSync("migrations/"+name+".sql","utf8"));mock.db=drizzle(client,{schema})},30000);
+beforeAll(async()=>{client=new PGlite();await client.exec("CREATE ROLE nashmi_runtime");for(const name of ["0001_init","0002_admin","0003_calendar","0004_cancellations","0005_customer_accounts","0006_customer_runtime_permissions","0007_customer_signup_link","0008_customer_profile","0009_booking_service_requests","0015_support_email","0016_customer_service_workflow","0017_support_unread","0018_customer_hidden_bookings"])await client.exec(readFileSync("migrations/"+name+".sql","utf8"));mock.db=drizzle(client,{schema})},30000);
 afterAll(async()=>client.close());
 beforeEach(async()=>{mock.cookies.clear();mock.send.mockClear();mock.provider.mockClear();await mock.db.delete(schema.rateLimits)});
 const pwd="A safe long test password 1!",newPwd="A different long password 2!";
@@ -32,6 +32,33 @@ describe("customer account isolation",()=>{
  it("requires the email confirmation link, never reuses it, and stores only salted hash and encrypted email",async()=>{const email=addr();await signupStart(email,pwd,"en");const text=String(mock.send.mock.calls.at(-1)![2]);const token=text.match(/#confirm=([a-f0-9]{64})/)![1];expect(text).not.toMatch(/^\d{6}$/);await expect(loginCustomer(email,pwd)).rejects.toThrow("INVALID_CREDENTIALS");await expect(signupConfirm("0".repeat(64))).rejects.toThrow("INVALID_SIGNUP_LINK");await signupConfirm(token);await expect(signupConfirm(token)).rejects.toThrow("INVALID_SIGNUP_LINK");const identity=await customerIdentity(await session());expect(identity).toMatchObject({email,mode:"account"});const accounts=await mock.db.select().from(schema.customerAccounts);expect(accounts.at(-1).passwordHash).toMatch(/^scrypt-v1\$/);expect(accounts.at(-1).passwordHash).not.toContain(pwd);expect(accounts.at(-1).encryptedEmail).not.toContain(email);const expired=addr();await signupStart(expired,pwd,"en");const expiredToken=String(mock.send.mock.calls.at(-1)![2]).match(/#confirm=([a-f0-9]{64})/)![1];await client.query("update customer_signup_challenges set expires_at=now()-interval '1 minute' where email_hash=$1",[emailHash(expired)]);await expect(signupConfirm(expiredToken)).rejects.toThrow("INVALID_SIGNUP_LINK")},20000);
  it("blocks guest history and arbitrary direct IDs even with the same browser owner; allows current guest checkout grant",async()=>{const owner=await session(),id=await row(addr(),owner);expect((await request("bookings")).status).toBe(401);expect((await request("booking?id="+id)).status).toBe(401);expect((await request("cancel-quote",{bookingId:id})).status).toBe(401);await grantActiveBooking(owner,id);expect(await activeBookingAllowed(owner,id)).toBe(true);expect((await request("booking?id="+id)).status).toBe(200);expect((await request("bookings")).status).toBe(401)});
  it("only exposes exact verified email on account and OTP, even for bookings on a shared browser",async()=>{const a=addr(),b=addr();await register(a);const owner=await session(),identity=(await customerIdentity(owner))!;const aid=await row(a,"other-browser"),bid=await row(b,owner);expect((await listBookings(owner,identity.emailHash)).map(x=>x.id)).toEqual([aid]);await expect(ownedBooking(bid,owner,identity.emailHash)).rejects.toThrow("NOT_FOUND");for(const fn of [()=>refresh(bid,owner,identity.emailHash),()=>cancelQuote(bid,owner,identity.emailHash),()=>finalize(bid,owner,identity.emailHash),()=>paymentSession(bid,owner,"",identity.emailHash)])await expect(fn()).rejects.toThrow("NOT_FOUND");expect((await request("booking?id="+bid)).status).toBe(404);expect((await request("booking?id="+aid)).status).toBe(200);await requestCode(b,"en");const code=mock.send.mock.calls.at(-1)![2];await verifyCode(b,code);const newOwner=await session(),otp=(await customerIdentity(newOwner))!;expect(newOwner).not.toBe(owner);expect(otp.mode).toBe("otp");expect((await listBookings(newOwner,otp.emailHash)).map(x=>x.id)).toEqual([bid]);expect((await request("booking?id="+aid)).status).toBe(404);expect(mock.provider).not.toHaveBeenCalled()},20000);
+ it("hides only the verified customer's own bookings, without changing reservations or finances",async()=>{
+  const a=addr(),b=addr(),guest=await session(),old=await row(a,guest),current=await row(a,guest),other=await row(b,guest);
+  await mock.db.update(schema.bookings).set({status:"CANCELLED",paymentStatus:"REFUND_ISSUED",refund:"15",refundCurrency:"USD",summary:{title:"Old flight",date:"2020-01-01"}}).where(eq(schema.bookings.id,old));
+  await grantActiveBooking(guest,old);
+  expect((await request("booking-hide",{bookingId:old})).status).toBe(401);
+  await register(a);
+  const original=await ownedBooking(old,await session(),emailHash(a));
+  expect((await request("booking-hide",{bookingId:other})).status).toBe(404);
+  expect((await request("booking-hide",{bookingId:"invalid"})).status).toBe(400);
+  expect((await request("booking-hide",{bookingId:old},{origin:"https://other.example"})).status).toBe(403);
+  expect((await request("booking-hide",{bookingId:old})).status).toBe(200);
+  expect((await request("booking-hide",{bookingId:old})).status).toBe(200);
+  expect((await (await request("bookings")).json()).bookings.map((x:any)=>x.id)).toEqual([current]);
+  expect(await ownedBooking(old,await session(),emailHash(a))).toEqual(original);
+  expect((await request("booking?id="+old)).status).toBe(200);
+  await logoutCustomer();await requestCode(a,"en");await verifyCode(a,mock.send.mock.calls.at(-1)![2]);
+  expect((await (await request("bookings")).json()).bookings.map((x:any)=>x.id)).toEqual([current]);
+  expect((await request("booking-hide",{bookingId:current})).status).toBe(200);
+  expect((await (await request("bookings")).json()).bookings).toEqual([]);
+  await requestCode(b,"en");await verifyCode(b,mock.send.mock.calls.at(-1)![2]);
+  expect((await request("booking-hide",{bookingId:current})).status).toBe(404);
+  expect((await (await request("bookings")).json()).bookings.map((x:any)=>x.id)).toEqual([other]);
+  expect((await mock.db.select().from(schema.customerHiddenBookings)).filter((x:any)=>x.emailHash===emailHash(a))).toHaveLength(2);
+  expect(mock.provider).not.toHaveBeenCalled();
+  const privileges=await client.query("SELECT has_table_privilege('nashmi_runtime','customer_hidden_bookings','SELECT') AS read, has_table_privilege('nashmi_runtime','customer_hidden_bookings','INSERT') AS insert, has_table_privilege('nashmi_runtime','customer_hidden_bookings','UPDATE') AS update, has_table_privilege('nashmi_runtime','customer_hidden_bookings','DELETE') AS delete");
+  expect(privileges.rows[0]).toEqual({read:true,insert:true,update:false,delete:false});
+ },30000);
  it("revokes opaque sessions on logout and rejects tampering or copied session without original owner",async()=>{const email=addr();await register(email);const old=new Map(mock.cookies),owner=await session();mock.cookies.set("nt_customer_v2","0".repeat(64));expect(await customerIdentity(owner)).toBeNull();mock.cookies=new Map(old);await logoutCustomer();mock.cookies=new Map(old);expect(await customerIdentity(await session())).toBeNull();await expect(loginCustomer(email,"incorrect password")).rejects.toThrow("INVALID_CREDENTIALS");await loginCustomer(email,pwd);expect(await customerIdentity(await session())).not.toBeNull();mock.cookies.delete("nt_session");expect(await customerIdentity(await session())).toBeNull()},20000);
  it("resets passwords once, revokes prior sessions, and requires the current password for changes",async()=>{const email=addr();await register(email);const old=new Map(mock.cookies);await resetStart(email,"en");const token=String(mock.send.mock.calls.at(-1)![2]).match(/#reset=([a-f0-9]{64})/)![1];await resetFinish(token,newPwd);await expect(resetFinish(token,pwd)).rejects.toThrow("INVALID_RESET");mock.cookies=new Map(old);expect(await customerIdentity(await session())).toBeNull();await expect(loginCustomer(email,pwd)).rejects.toThrow("INVALID_CREDENTIALS");await loginCustomer(email,newPwd);const identity=(await customerIdentity(await session()))!;await expect(changePassword(identity,pwd,newPwd)).rejects.toThrow("INVALID_CREDENTIALS");await changePassword(identity,newPwd,pwd);expect(await customerIdentity(await session())).toBeNull()},30000);
 
@@ -47,6 +74,7 @@ describe("customer account isolation",()=>{
   const status=await (await request("account/status")).json();expect(status.profile).toEqual(profile);
   await expect(emailChangeStart(identity,taken,"en")).rejects.toThrow("EMAIL_TAKEN");
   const bookingId=await row(email,"some-browser");
+  expect((await request("booking-hide",{bookingId})).status).toBe(200);
   const firstCookies=new Map(mock.cookies);
   await loginCustomer(email,pwd);const secondCookies=new Map(mock.cookies);
   mock.cookies=new Map(firstCookies);
@@ -63,6 +91,7 @@ describe("customer account isolation",()=>{
   await expect(emailChangeConfirm(token)).rejects.toThrow("INVALID_EMAIL_CHANGE");
   const moved=(await mock.db.select().from(schema.bookings)).find((b:any)=>b.id===bookingId);
   expect(moved.emailHash).toBe(emailHash(other));
+  expect((await listBookings(await session(),emailHash(other))).map(x=>x.id)).not.toContain(bookingId);
   expect((await customerIdentity(await session()))?.email).toBe(other);
   mock.cookies=new Map(secondCookies);
   expect(await customerIdentity(await session())).toBeNull();

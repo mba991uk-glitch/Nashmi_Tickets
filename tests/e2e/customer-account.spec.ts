@@ -18,3 +18,45 @@ test("guest can browse, bookings are gated, and email/password and OTP access ar
  await expect(page.getByText("لا توجد حجوزات لهذا البريد")).toBeVisible();await page.getByRole("button",{name:"تسجيل الخروج"}).click();
  const otp=page.locator("form.login-card");await otp.getByLabel("البريد الإلكتروني").fill("customer@example.test");await otp.getByRole("button",{name:"إرسال رمز الدخول"}).click();await otp.getByLabel("رمز التحقق").fill("123456");await otp.getByRole("button",{name:"تحقق",exact:true}).click();await expect(page.getByText("لا توجد حجوزات لهذا البريد")).toBeVisible();
 });
+
+test("fold and remove current and past bookings from the customer list only",async({page})=>{
+ const price={amount:100,currency:"USD"};
+ const base={kind:"flights",status:"CONFIRMED",paymentStatus:"CONFIRMED",ticketStatus:"TICKETED",price};
+ const current={...base,id:"current",reference:"NOW",summary:{title:"Current flight",date:"2099-01-01",price}};
+ const past={...base,id:"past",reference:"OLD",summary:{title:"Past flight",date:"2020-01-01",price}};
+ let bookings=[current,past],fail=true;const hidden:string[]=[];
+ await page.addInitScript(()=>localStorage.setItem("nt_lang","en"));
+ await page.route("**/api/**",route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path==="/api/bookings")return route.fulfill({json:{bookings}});
+  if(path==="/api/booking-hide"){const {bookingId}=route.request().postDataJSON();if(fail)return route.fulfill({status:503,json:{error:"UNAVAILABLE"}});hidden.push(bookingId);bookings=bookings.filter(b=>b.id!==bookingId);return route.fulfill({json:{ok:true}})}
+  return route.fulfill({status:503,json:{error:"UNAVAILABLE"}});
+ });
+ await page.goto("/my-bookings");
+ const cards=page.locator(".booking-status-card");
+ await expect(cards).toHaveCount(2);
+ const currentCard=cards.nth(0),pastCard=cards.nth(1);
+ await currentCard.getByRole("button",{name:"Collapse details"}).click();
+ await expect(currentCard.locator(".booking-ticket")).toBeHidden();
+ await expect(pastCard.locator(".booking-ticket")).toBeVisible();
+ await currentCard.getByRole("button",{name:/Current flight/}).click();
+ await expect(currentCard.locator(".booking-ticket")).toBeVisible();
+ await pastCard.getByRole("button",{name:"Collapse details"}).click();
+ await expect(pastCard.locator(".booking-ticket")).toBeHidden();
+ page.once("dialog",d=>d.dismiss());
+ await pastCard.getByRole("button",{name:"Remove booking from list"}).click();
+ await expect(cards).toHaveCount(2);
+ page.once("dialog",d=>d.accept());
+ await pastCard.getByRole("button",{name:"Remove booking from list"}).click();
+ await expect(pastCard.getByRole("alert")).toBeVisible();
+ await expect(cards).toHaveCount(2);
+ fail=false;
+ page.once("dialog",d=>d.accept());
+ await pastCard.getByRole("button",{name:"Remove booking from list"}).click();
+ await expect(cards).toHaveCount(1);
+ await page.reload();await expect(cards).toHaveCount(1);
+ page.once("dialog",d=>d.accept());
+ await cards.first().getByRole("button",{name:"Remove booking from list"}).click();
+ await expect(page.getByText("No bookings for this email")).toBeVisible();
+ expect(hidden).toEqual(["past","current"]);
+});

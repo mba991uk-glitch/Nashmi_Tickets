@@ -996,3 +996,16 @@
 .nt-storefront .nt-service-response,.ad-root .nt-admin-service-response{padding:10px;margin-top:5px;border-inline-start:3px solid #febf02;background:var(--bk-soft,var(--surface));border-radius:8px}
 .nt-storefront .nt-service-request p,.nt-service-text{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:420px){.nt-storefront .nt-service-section{padding:12px}.nt-storefront .nt-booking-filters button{flex-basis:84px}}
+
+
+/* My bookings: independent collapse and customer-only removal controls. */
+.nt-storefront .nt-booking-card-controls{display:flex;align-items:stretch;gap:8px;min-width:0}
+.nt-storefront .nt-booking-card-controls button{border:1px solid var(--bk-line);background:var(--bk-panel);border-radius:12px;min-height:44px;color:var(--bk-ink);padding:10px 12px}
+.nt-storefront .nt-booking-toggle{display:flex;align-items:center;text-align:start;gap:10px;flex:1;min-width:0}
+.nt-storefront .nt-booking-toggle svg{flex-shrink:0}
+.nt-storefront .nt-booking-toggle span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.nt-storefront .nt-booking-toggle small{color:var(--bk-muted);font-size:12px}
+.nt-storefront .nt-booking-card-controls .nt-booking-hide{display:grid;place-items:center;flex:0 0 46px;color:#b91c1c}
+[data-theme="dark"] .nt-storefront .nt-booking-card-controls .nt-booking-hide{color:#fca5a5}
+.nt-storefront .nt-booking-card-details{display:grid;gap:14px;min-width:0}
+.nt-storefront .nt-booking-card-details[hidden]{display:none}
