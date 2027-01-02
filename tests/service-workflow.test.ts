@@ -12,7 +12,7 @@ import {seal,hash} from "../src/server/security/session";
 import {adminServiceBoxes,adminServiceQueue,adminServiceDetail,serviceCommand,customerDecision,linkInboundNuiteeReply,updateServiceRequest} from "../src/server/booking/service-requests";
 import {serviceBoxes,selectNuiteeAddress,buildNuiteeTemplate,parseNuiteeReply,parseSubjectReference,servicingAddresses,testServicingAddress,isAcceptedReplySender} from "../src/shared/service-workflow";
 let pg:PGlite;
-beforeAll(async()=>{pg=new PGlite();await pg.exec("CREATE ROLE nashmi_runtime");for(const m of ["0001_init","0004_cancellations","0009_booking_service_requests","0015_support_email","0016_customer_service_workflow"])await pg.exec(readFileSync("migrations/"+m+".sql","utf8"));mock.db=drizzle(pg,{schema})},30000);
+beforeAll(async()=>{pg=new PGlite();await pg.exec("CREATE ROLE nashmi_runtime");for(const m of ["0001_init","0004_cancellations","0009_booking_service_requests","0015_support_email","0016_customer_service_workflow","0017_support_unread"])await pg.exec(readFileSync("migrations/"+m+".sql","utf8"));mock.db=drizzle(pg,{schema})},30000);
 beforeEach(async()=>{await pg.exec("TRUNCATE service_request_events,support_messages,support_tickets,booking_service_requests,bookings CASCADE");vi.unstubAllGlobals()});
 afterAll(async()=>{vi.unstubAllGlobals();await pg.close()});
 async function seed(status="NEW"){

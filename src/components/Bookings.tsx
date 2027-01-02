@@ -9,7 +9,7 @@ import {CancellationReview,CancellationProgress,type CancellationOffer} from "./
 import {api} from "./api";
 import {usePreferences} from "./Preferences";
 import {errorLabel,statusLabel} from "@/translations";
-import {Download,BriefcaseBusiness,CheckCircle2,Clock,Mail,Plane,RefreshCw,Building2,BedDouble,UsersRound} from "lucide-react";
+import {Download,BriefcaseBusiness,CheckCircle2,Clock,Mail,Plane,RefreshCw,Building2,BedDouble,UsersRound,ChevronDown,ChevronUp,Trash2} from "lucide-react";
 import {StayDates,HotelRating,HotelRoomBreakdown} from "./HotelDetails";
 import {FlightExtras,type ExtrasPayload} from "./FlightExtras";
 import {PaymentForm,type BookingView} from "./Checkout";
@@ -45,7 +45,7 @@ function TravelDocumentButton({id,kind}:{id:string;kind:"flight-confirmation"|"f
  return <div className="hotel-invoice-action"><button type="button" className="secondary" disabled={busy} onClick={download}><Download size={17}/>{busy?t("جارٍ التنزيل…","Downloading…"):t(labels[0],labels[1])}</button>{error&&<p className="error" role="alert">{kind==="flight-ticket"?t("لم تتوفر أرقام تذاكر مرتبطة بالمسافرين بشكل موثوق من المزود بعد. يمكنك تنزيل تأكيد الحجز أو التواصل معنا.","Verified passenger ticket numbers are not available yet. Download the booking confirmation or contact us."):t("المستند غير متاح حاليًا. حاول لاحقًا أو تواصل معنا.","The document is not available yet. Try again later or contact us.")}</p>}</div>
 }
 export function BookingPage({paymentReturn=false}:{paymentReturn?:boolean}){
- const {t,lang}=usePreferences();const [items,setItems]=useState<BookingView[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[email,setEmail]=useState(""),[code,setCode]=useState(""),[otp,setOtp]=useState(false),[quote,setQuote]=useState<(CancellationOffer&{id:string;changed?:boolean})|null>(null),[busy,setBusy]=useState(false),[cardError,setCardError]=useState<{id:string;code:string}|null>(null),[payment,setPayment]=useState<BookingView|null>(null);const [authorized,setAuthorized]=useState(false);const active=useRef(false);const [extras,setExtras]=useState<ExtrasPayload|null>(null);const [group,setGroup]=useState<BookingGroup|"all">("all");
+ const {t,lang}=usePreferences();const [folded,setFolded]=useState<Set<string>>(()=>new Set());const [items,setItems]=useState<BookingView[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[email,setEmail]=useState(""),[code,setCode]=useState(""),[otp,setOtp]=useState(false),[quote,setQuote]=useState<(CancellationOffer&{id:string;changed?:boolean})|null>(null),[busy,setBusy]=useState(false),[cardError,setCardError]=useState<{id:string;code:string}|null>(null),[payment,setPayment]=useState<BookingView|null>(null);const [authorized,setAuthorized]=useState(false);const active=useRef(false);const [extras,setExtras]=useState<ExtrasPayload|null>(null);const [group,setGroup]=useState<BookingGroup|"all">("all");
  async function load(){const r=await api("bookings");setItems(r.bookings);setAuthorized(true)}
  useEffect(()=>{if(active.current)return;active.current=true;(async()=>{try{if(paymentReturn){const id=new URL(location.href).searchParams.get("id");if(id){history.replaceState(null,"","/payment-return?id="+encodeURIComponent(id));const b=await api("finalize",{bookingId:id});setItems([b]);setAuthorized(true);return}}await load()}catch(e){if((e as Error).message!=="AUTH_REQUIRED"||paymentReturn)setError((e as Error).message);setItems([]);setAuthorized(false)}finally{setLoading(false)}})()},[paymentReturn]);
  const pollKey=items.map(x=>x.id+":"+x.status+":"+x.paymentStatus+":"+x.ticketStatus+":"+x.confirmationEmailSent).join(",");
@@ -53,6 +53,10 @@ export function BookingPage({paymentReturn=false}:{paymentReturn?:boolean}){
  const poll=async()=>{if(stopped)return;if(document.visibilityState==="visible"){runs++;await Promise.allSettled(tasks.map(async task=>{const r:BookingView=task.refresh?await api("refresh",{bookingId:task.id}):await api("booking?id="+encodeURIComponent(task.id));if(!stopped)setItems(old=>old.map(x=>x.id===task.id?r:x))}))}if(!stopped)timer=setTimeout(poll,runs<12?8000:60000)};
  timer=setTimeout(poll,8000);return()=>{stopped=true;clearTimeout(timer)}},[pollKey,paymentReturn]);
  const execute=async(fn:()=>Promise<void>,id?:string)=>{setBusy(true);setError("");setCardError(null);try{await fn()}catch(e){const code=(e as Error).message;if(id)setCardError({id,code});else setError(code)}finally{setBusy(false)}};
+ const hideBooking=(id:string)=>{if(!window.confirm(t("حذف هذا الحجز من قائمة حجوزاتي؟ لن يتم إلغاء الحجز أو استرداد المبلغ.","Remove this booking from My bookings? This will not cancel it or issue a refund.")))return;void execute(async()=>{
+  await api("booking-hide",{bookingId:id});setItems(old=>old.filter(x=>x.id!==id));setFolded(old=>{const next=new Set(old);next.delete(id);return next});
+  setQuote(old=>old?.id===id?null:old);setPayment(old=>old?.id===id?null:old);setExtras(old=>old?.booking.id===id?null:old);
+ },id)};
  const refreshBooking=(id:string)=>execute(async()=>{const r=await api("refresh",{bookingId:id});setItems(old=>old.map(x=>x.id===id?r:x))},id);
  const groups:{key:BookingGroup|"all";label:[string,string]}[]=[{key:"all",label:["الكل","All"]},{key:"upcoming",label:["القادمة","Upcoming"]},{key:"past",label:["السابقة","Past"]},{key:"pending",label:["المعلقة","Pending"]},{key:"cancelled",label:["الملغاة","Cancelled"]}];
  const visible=paymentReturn||group==="all"?items:items.filter(b=>bookingGroup(b)===group);
@@ -64,8 +68,17 @@ export function BookingPage({paymentReturn=false}:{paymentReturn?:boolean}){
   {authorized&&!paymentReturn&&!loading&&items.length>0&&<nav className="nt-booking-filters" aria-label={t("تصفية الحجوزات","Filter bookings")}>{groups.map(g=><button type="button" key={g.key} aria-pressed={group===g.key} onClick={()=>setGroup(g.key)}>{t(...g.label)} <b>{g.key==="all"?items.length:items.filter(b=>bookingGroup(b)===g.key).length}</b></button>)}</nav>}
   {error&&<p className="error" role="alert">{errorLabel(lang,error)}</p>}
   {loading?<div className="loading"><div className="spinner"/></div>:!authorized?null:!items.length?<div className="empty"><BriefcaseBusiness size={35}/><h3>{t("لا توجد حجوزات لهذا البريد","No bookings for this email")}</h3></div>:!visible.length?<div className="empty"><h3>{t("لا توجد حجوزات في هذه الفئة","No bookings in this category")}</h3><button className="secondary" onClick={()=>setGroup("all")}>{t("عرض جميع الحجوزات","Show all bookings")}</button></div>:visible.map(b=><article className={"booking-card booking-status-card"+(b.kind==="hotels"?" hotel-booking-card":"")} key={b.id}>
-   {confirmed(b)&&b.confirmationEmailSent===true&&<div className="booking-email-notice" role="status"><Mail size={27} aria-hidden="true"/><div><b>{t("تم إرسال رسالة التأكيد إلى بريدك الإلكتروني","Your confirmation email has been sent")}</b><p>{t("يرجى مراجعة صندوق الوارد.","Please check your inbox.")}</p></div></div>}
-   {paymentReturn&&confirmed(b)&&b.confirmationEmailSent!==true&&<div className="booking-email-notice email-awaiting" role="status"><Clock size={24}/><div><b>{t("لم يتأكد إرسال رسالة التأكيد بعد","Confirmation email not yet verified")}</b><p>{t("يمكنك متابعة تفاصيل حجزك أدناه، وسنتحقق من حالة الإرسال.","You can review your booking below while we check the email status.")}</p></div></div>}
+   {!paymentReturn&&<div className="nt-booking-card-controls">
+    <button type="button" className="nt-booking-toggle" aria-expanded={!folded.has(b.id)} aria-controls={"booking-details-"+b.id} onClick={()=>setFolded(old=>{const next=new Set(old);if(next.has(b.id))next.delete(b.id);else next.add(b.id);return next})}>
+     {folded.has(b.id)?<ChevronDown size={20} aria-hidden="true"/>:<ChevronUp size={20} aria-hidden="true"/>}
+     <span>{folded.has(b.id)?<><strong dir="auto">{b.summary.title}</strong><small>{b.summary.date} · {statusLabel(lang,b.status)}{b.reference&&<> · <bdi>{b.reference}</bdi></>}</small></>:t("طي التفاصيل","Collapse details")}</span>
+    </button>
+    <button type="button" className="nt-booking-hide" disabled={busy} onClick={()=>hideBooking(b.id)} aria-label={t("حذف الحجز من القائمة","Remove booking from list")}><Trash2 size={19} aria-hidden="true"/></button>
+   </div>}
+   {cardError?.id===b.id&&<p className="error" role="alert">{errorLabel(lang,cardError.code)}</p>}
+   <div id={"booking-details-"+b.id} className="nt-booking-card-details" hidden={!paymentReturn&&folded.has(b.id)}>
+   {paymentReturn&&confirmed(b)&&b.confirmationEmailSent===true&&<div className="booking-email-notice" role="status"><Mail size={27} aria-hidden="true"/><div><b>{t("تم إرسال رسالة التأكيد إلى بريدك الإلكتروني","Your confirmation email has been sent")}</b><p>{t("يرجى مراجعة صندوق الوارد.","Please check your inbox.")}</p></div></div>}
+   {paymentReturn&&confirmed(b)&&b.confirmationEmailSent!==true&&<div className="booking-email-notice email-awaiting" role="status"><Clock size={24}/><div><b>{t("يجري تجهيز رسالة تأكيد حجزك","Your booking confirmation email is being prepared")}</b><p>{t("ستظهر حالة الإرسال هنا بعد تأكيدها. يمكنك متابعة تفاصيل حجزك أدناه.","The email status will update here once confirmed. Your booking details are available below.")}</p></div></div>}
    <BookingTicket booking={b}/>
    {b.kind==="hotels"&&confirmed(b)&&<HotelInvoiceButton id={b.id}/>}
    {!paymentReturn&&confirmed(b)&&<div className="booking-document-list">{b.kind==="hotels"?<TravelDocumentButton id={b.id} kind="hotel-voucher"/>:b.kind==="flights"?<><TravelDocumentButton id={b.id} kind="flight-confirmation"/>{b.ticketStatus==="TICKETED"&&<TravelDocumentButton id={b.id} kind="flight-ticket"/>}</>:null}</div>}
@@ -80,7 +93,6 @@ export function BookingPage({paymentReturn=false}:{paymentReturn?:boolean}){
     {confirmed(b)&&<button disabled={busy} className="secondary" onClick={()=>execute(async()=>setQuote({id:b.id,...await api<CancellationOffer>("cancel-quote",{bookingId:b.id})}),b.id)}>{t("عرض شروط الإلغاء","Review cancellation")}</button>}
     {paymentReturn&&<Link className="primary booking-list-link" href="/my-bookings">{t("حجوزاتي","My bookings")}</Link>}
    </div>
-   {cardError?.id===b.id&&<p className="error" role="alert">{errorLabel(lang,cardError.code)}</p>}
    {b.status==="PAYMENT_PENDING"&&b.paymentStatus==="AWAITING_CUSTOMER"&&(!b.expiresAt||Date.parse(b.expiresAt)<=Date.now())&&<p role="status">{t("انتهت جلسة الدفع. نتحقق من النتيجة لدى المزود؛ لا تدفع من جديد قبل تأكيد الحالة.","The payment session expired. We are checking the outcome with the provider; do not pay again until it is verified.")}</p>}
    {extras?.booking.id===b.id&&b.status==="EXTRAS_PENDING"&&<FlightExtras key={b.id} initial={extras} onUpdated={r=>{setExtras(r);setItems(old=>old.map(x=>x.id===b.id?r.booking:x))}} onContinue={r=>{setExtras(null);setItems(old=>old.map(x=>x.id===b.id?r:x));setPayment(r)}}/>}
    {payment?.id===b.id&&b.status==="PAYMENT_PENDING"&&["READY","AWAITING_CUSTOMER"].includes(b.paymentStatus)&&!!b.expiresAt&&Date.parse(b.expiresAt)>Date.now()&&<PaymentForm booking={b}/>}
@@ -88,6 +100,7 @@ export function BookingPage({paymentReturn=false}:{paymentReturn?:boolean}){
    <ProviderUpdatesPanel updates={b.summary.providerUpdates} segments={b.summary.segments} bookingId={b.id} status={b.status}/>
    <CancellationProgress details={b.cancellation} status={b.status} paymentStatus={b.paymentStatus} kind={b.kind} booked={b.price} onRefresh={canRefresh(b)?()=>refreshBooking(b.id):undefined} busy={busy}/>
    {quote?.id===b.id&&b.status==="CONFIRMED"&&<CancellationReview key={quote.token} quote={quote} busy={busy} changed={quote.changed} close={()=>setQuote(null)} refresh={()=>execute(async()=>setQuote({id:b.id,...await api<CancellationOffer>("cancel-quote",{bookingId:b.id})}))} confirm={()=>execute(async()=>{const r=await api("cancel",{bookingId:b.id,token:quote.token,confirm:true});if(r.quoteChanged){setQuote({id:b.id,...r.quote,changed:true});return}setItems(old=>old.map(x=>x.id===b.id?r:x));setQuote(null)},b.id)}/>}
+   </div>
   </article>)}
  </section>
 }

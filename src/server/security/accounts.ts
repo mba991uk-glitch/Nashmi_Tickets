@@ -120,6 +120,10 @@ export async function emailChangeConfirm(token:string){
  const changed=await db().transaction(async tx=>{
   const [a]=await tx.update(accounts).set({emailHash:h,encryptedEmail:found.pendingEmailEncrypted!,authVersion:sql`${accounts.authVersion}+1`,pendingEmailEncrypted:null,emailChangeCodeHash:null,emailChangeTokenHash:null,emailChangeExpiresAt:null,resetTokenHash:null,resetExpiresAt:null,updatedAt:new Date()}).where(and(eq(accounts.id,found.id),eq(accounts.emailChangeTokenHash,digest),gt(accounts.emailChangeExpiresAt,new Date()))).returning();
   if(!a)return null;
+  // Carry private list preferences along with the bookings after verified email change.
+  await tx.execute(sql`INSERT INTO customer_hidden_bookings (booking_id,email_hash,hidden_at)
+   SELECT b.id,${h},v.hidden_at FROM bookings b JOIN customer_hidden_bookings v ON v.booking_id=b.id AND v.email_hash=b.email_hash
+   WHERE b.email_hash=${found.emailHash} ON CONFLICT DO NOTHING`);
   await tx.update(bookings).set({emailHash:h}).where(eq(bookings.emailHash,found.emailHash));
   await tx.delete(sessions).where(eq(sessions.emailHash,found.emailHash));
   return a;

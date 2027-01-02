@@ -11,14 +11,21 @@ vi.mock("@/config/env",()=>({config:()=>({RESEND_API_KEY:"test",EMAIL_FROM:"Nash
 vi.mock("../src/server/providers/nuitee/client",()=>({provider:mock.provider}));
 import {seal} from "../src/server/security/session";
 import {queueBookingRequest,queueDocuments,recoverNewNotifications,processDocumentJobs} from "../src/server/documents/jobs";
+import {withBookingConfirmationEmail} from "../src/server/email/confirmation-status";
+import {attemptEmail} from "../src/server/email/send";
 import {PDFDocument} from "pdf-lib";
 let pg:PGlite;
 beforeAll(async()=>{pg=new PGlite();await pg.exec("CREATE ROLE nashmi_runtime");for(const name of ["0001_init","0004_cancellations","0010_email_outbox"])await pg.exec(readFileSync("migrations/"+name+".sql","utf8"));mock.db=drizzle(pg,{schema})},30000);
 afterAll(async()=>{vi.unstubAllGlobals();await pg.close()});
 
-it("sends one paid booking receipt and exactly two PDFs only after ticket proof, even on repeat recovery",async()=>{
+it("sends an immediate confirmed booking email independently of two PDFs, retries failures, and never duplicates",async()=>{
  const id=randomUUID(),passengers=[{firstName:"Sara",lastName:"Martinez"}],details={language:"ar",contact:{...passengers[0],email:"sample@example.com"},passengers};
- const fetcher=vi.fn(async(_url:unknown,_init:unknown)=>Response.json({id:randomUUID()}));vi.stubGlobal("fetch",fetcher);
+ let rejectConfirmation=true;
+ const fetcher=vi.fn(async(_url:unknown,init:unknown)=>{
+  const key=(init as RequestInit).headers as Record<string,string>;
+  if(key["Idempotency-Key"].startsWith("confirmation/")&&rejectConfirmation)return new Response("",{status:503});
+  return Response.json({id:randomUUID()});
+ });vi.stubGlobal("fetch",fetcher);
  const [initial]=await mock.db.insert(schema.bookings).values({id,owner:id,emailHash:id,offerKey:id,kind:"flights",status:"BOOKING_PENDING",paymentStatus:"VERIFYING",price:"100",currency:"USD",markup:"7",summary:{kind:"flights",title:"Airline",date:"2027-01-03"},providerId:id,reference:"ABCDEF",encryptedDetails:await seal(details)}).returning();
  const rows=async()=>await mock.db.select().from(schema.emailEvents);
  const jobs=async()=>await mock.db.select().from(schema.bookingDocumentJobs);
@@ -30,18 +37,26 @@ it("sends one paid booking receipt and exactly two PDFs only after ticket proof,
  await update("BOOKING_PENDING","CONFIRMED","NOT_ISSUED");await recoverNewNotifications();
  expect((await rows()).map((r:any)=>r.key)).toEqual(["payment/"+id]);expect(fetcher).toHaveBeenCalledTimes(1);expect(await jobs()).toHaveLength(0);
  const confirmed=await update("CONFIRMED","CONFIRMED","NOT_ISSUED");await queueDocuments(confirmed);await recoverNewNotifications();expect(await jobs()).toHaveLength(0);
+ expect(fetcher).toHaveBeenCalledTimes(2);
+ expect((await withBookingConfirmationEmail(confirmed)).confirmationEmailSent).toBe(false);
+ const failed=(await rows()).find((r:any)=>r.key==="confirmation/"+id);
+ expect(failed.status).toBe("NEEDS_RETRY");
+ rejectConfirmation=false;await attemptEmail(failed.key,new Date(failed.nextAttemptAt.getTime()+1));
+ expect((await withBookingConfirmationEmail(confirmed)).confirmationEmailSent).toBe(true);
+ await recoverNewNotifications();expect(fetcher).toHaveBeenCalledTimes(3);
  // A provider booking identifier alone may set TICKETED; require actual ticket data before emailing either PDF.
  const issued=await update("CONFIRMED","CONFIRMED","TICKETED");await queueDocuments(issued);await recoverNewNotifications();
  expect(await jobs()).toHaveLength(2);
  const record={bookingId:id,status:"CONFIRMED",airlineLocators:[{airlinePnr:"ABCDEF"}],passengers,journey:{segments:[{originCode:"AMM",destinationCode:"IST",departureTime:"2027-01-03T10:00:00+03:00",arrivalTime:"2027-01-03T12:00:00+03:00",direction:"OUTBOUND",carrier:{marketingCode:"RJ",marketingName:"Royal Jordanian"},flight:{marketingNumber:"123"},duration:{minutes:120}}]}};
- mock.provider.mockResolvedValue({data:record});await processDocumentJobs();expect(fetcher).toHaveBeenCalledTimes(1);
+ mock.provider.mockResolvedValue({data:record});await processDocumentJobs();expect(fetcher).toHaveBeenCalledTimes(3);
  await mock.db.update(schema.bookingDocumentJobs).set({nextAttemptAt:new Date(0)});
  mock.provider.mockResolvedValue({data:{...record,ticketData:{tickets:[{passenger:passengers[0],ticketNumber:"1234567890123"}]}}});
  await processDocumentJobs();await recoverNewNotifications();await processDocumentJobs();
- expect(fetcher).toHaveBeenCalledTimes(3);
- expect((await rows()).map((r:any)=>r.key).sort()).toEqual(["payment/","flight-confirmation/","flight-ticket/"].map(k=>k+id).sort());
+ expect(fetcher).toHaveBeenCalledTimes(5);
+ expect((await rows()).map((r:any)=>r.key).sort()).toEqual(["payment/","confirmation/","flight-confirmation/","flight-ticket/"].map(k=>k+id).sort());
  const payloads=fetcher.mock.calls.map(([,init])=>JSON.parse((init as RequestInit).body as string));
  expect(payloads[0].subject).toContain("استلام طلب الحجز والدفع");expect(payloads[0].attachments).toBeUndefined();
- expect(payloads.slice(1).map(p=>p.attachments[0].filename).sort()).toEqual(["Nashmi-flight-confirmation.pdf","Nashmi-flight-ticket.pdf"]);
- for(const p of payloads.slice(1))expect((await PDFDocument.load(Buffer.from(p.attachments[0].content,"base64"))).getPageCount()).toBeGreaterThan(0);
+ expect(payloads[1].subject).toContain("تأكيد حجز واستلام الدفع");expect(payloads[1]).toEqual(payloads[2]);expect(payloads[1].attachments).toBeUndefined();
+ expect(payloads.slice(3).map(p=>p.attachments[0].filename).sort()).toEqual(["Nashmi-flight-confirmation.pdf","Nashmi-flight-ticket.pdf"]);
+ for(const p of payloads.slice(3))expect((await PDFDocument.load(Buffer.from(p.attachments[0].content,"base64"))).getPageCount()).toBeGreaterThan(0);
 });

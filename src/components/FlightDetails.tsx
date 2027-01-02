@@ -1,8 +1,9 @@
 "use client";
-import {PlaneTakeoff,Plane,Luggage,Briefcase,Clock,ArrowRight,ArrowLeft,Ticket,CalendarDays,Info,Circle,ArrowLeftRight} from "lucide-react";
+import {PlaneTakeoff,Plane,Luggage,Briefcase,Clock,ArrowRight,ArrowLeft,Ticket,CalendarDays,Info,Circle,ArrowLeftRight,RotateCcw,ChevronDown} from "lucide-react";
 import {useEffect,useState} from "react";
 import {usePreferences} from "./Preferences";
 import {api} from "./api";
+import {fareConditions,fareConditionText} from "@/shared/fare-conditions";
 import {airportChoice,type AirportLocation} from "@/shared/destinations";
 import type {Offer,OfferSummary,Segment,BaggageAllowance} from "@/server/providers/nuitee/types";
 export function bagLabel(type:string,t:(a:string,b:string)=>string){
@@ -58,13 +59,24 @@ function ItineraryTimeline({segments,names,label}:{segments:Segment[];names:Reco
   })}
  </div>
 }
+export function FlightFareConditions({summary}:{summary:OfferSummary}){
+ const {t,lang}=usePreferences();const {refund,change,notes,expandable}=fareConditions(summary);
+ const noteList=<ul className="fare-terms-notes">{notes.map(m=><li key={m} dir="auto">{m}</li>)}</ul>;
+ return <section className="fare-terms-card" aria-label={t("شروط التذكرة","Fare conditions")}>
+  <h3><Ticket size={21} aria-hidden="true"/>{t("شروط التذكرة","Fare conditions")}</h3>
+  <dl className="fare-terms-rows">
+   <div className="fare-terms-row"><dt><RotateCcw size={19} aria-hidden="true"/>{t("الاسترداد","Refund")}</dt><dd>{fareConditionText("refund",refund,lang)}</dd></div>
+   <div className="fare-terms-row"><dt><ArrowLeftRight size={19} aria-hidden="true"/>{t("تغيير الرحلة","Flight changes")}</dt><dd>{fareConditionText("change",change,lang)}</dd></div>
+  </dl>
+  {notes.length>0&&(expandable?<details className="fare-terms-extra" key={JSON.stringify(notes)}><summary><span>{t("شروط إضافية من المزود","Additional provider conditions")} ({notes.length})</span><ChevronDown size={18} aria-hidden="true"/></summary>{noteList}</details>:<div className="fare-terms-extra"><h4>{t("شروط إضافية من المزود","Additional provider conditions")}</h4>{noteList}</div>)}
+ </section>
+}
 export function FlightDetails({summary,alternatives,onSelect,onContinue,busy}:{summary:OfferSummary;alternatives:Offer[];onSelect?:(o:Offer)=>void;onContinue:()=>void;busy:boolean}){
  const {t,format,lang}=usePreferences();const segments=summary.segments??[],directions=Array.from(new Set(segments.map(s=>s.direction)));
  const groups=directions.map(d=>({label:d.toUpperCase()==="OUTBOUND"?t("رحلة الذهاب","Outbound"):d.toUpperCase()==="INBOUND"?t("رحلة العودة","Return"):t("مسار الرحلة","Flight itinerary"),segments:segments.filter(s=>s.direction===d)}));
  const airportNames=useAirportNames(segments);const passenger=(b:BaggageAllowance)=>b.passengerType==="ADT"?t("بالغ","Adult"):b.passengerType==="CHD"?t("طفل","Child"):b.passengerType==="INF"?t("رضيع","Infant"):b.passengerType==="ALL"?t("لكل مسافر","Per traveller"):b.passengerType?t("نوع المسافر: ","Passenger type: ")+b.passengerType:t("نوع المسافر غير محدد","Passenger type unspecified");
  return <div className="flight-details"><h3><PlaneTakeoff size={21}/>{t("تفاصيل الرحلة","Flight details")}</h3>{groups.map((g,i)=><ItineraryTimeline key={i} label={g.label} segments={g.segments} names={airportNames}/>)}{!groups.length&&<p className="review-missing">{t("تفاصيل المقاطع غير محددة في العرض.","Segment details are not specified in the offer.")}</p>}{summary.fare?.family&&<div className="fare-condition"><Ticket size={19}/><span>{t("فئة السعر","Fare family")}: <bdi>{summary.fare.family}</bdi></span></div>}{summary.fare?.mixedCabin&&<p className="warning">{t("تختلف درجة السفر بين المقاطع","Cabin class differs by segment")}</p>}{summary.segmentFares?.length?<div className="allowances">{summary.segmentFares.map((f,i)=>{const s=segments.find(v=>v.segmentKey===f.segmentKey);return s?<div className="allowance" key={i}><Ticket size={18}/><div><bdi>{s.origin} – {s.destination}</bdi><p dir="auto">{[f.cabin,f.family].filter(Boolean).join(" · ")}</p></div></div>:null})}</div>:null}<h3><Luggage size={21}/>{t("الأمتعة المشمولة بالسعر","Baggage included in the fare")}</h3>{summary.baggage?.length?<div className="allowances">{summary.baggage.map((b,i)=><div className="allowance" key={i}><Briefcase size={23}/><div><b>{bagLabel(b.type,t)}</b><p>{allowanceText(b,t)}</p>{passenger(b)&&<small>{passenger(b)}</small>}{b.segmentKeys?.length?<small>{segments.filter(s=>b.segmentKeys!.includes(s.segmentKey??"")).map(s=>s.origin+" – "+s.destination).join("، ")||t("لمقاطع محددة بحسب العرض","For specified flight segments")}</small>:null}</div></div>)}</div>:<p className="muted">{t("لم يحدد العرض الأمتعة المشمولة. لا نفترض وجود حقيبة مجانية.","Included baggage is not specified in this offer. Free baggage is not assumed.")}</p>}
- <div className="fare-condition"><Ticket size={19}/><span>{summary.refundable===true?t("قابل للاسترداد وفق شروط السعر","Refundable under fare conditions"):summary.refundable===false?t("تطبق قيود على الاسترداد","Refund restrictions apply"):t("شروط الاسترداد غير محددة في العرض","Refund conditions are unspecified")}</span></div>
- <div className="fare-condition"><Ticket size={19}/><span>{summary.changeable===true?t("يمكن طلب التغيير وفق شروط السعر","Changes permitted subject to fare rules"):summary.changeable===false?t("التغيير غير مسموح وفق العرض","Changes not permitted under this offer"):t("شروط التغيير غير محددة","Change conditions unspecified")}</span></div>{summary.fareMessages?.length?<ul>{summary.fareMessages.map((m,i)=><li key={i} dir="auto">{m}</li>)}</ul>:null}
+ <FlightFareConditions summary={summary}/>
  {alternatives.length>0&&onSelect&&<><h3>{t("عروض أخرى لنفس الرحلة","Other fares for the same flight")}</h3><div className="fare-options">{alternatives.map((o,i)=><button type="button" className="fare-option" key={o.token} disabled={busy} onClick={()=>onSelect(o)}><Circle size={20} aria-hidden="true"/><div>{o.summary.fare?.family&&<bdi>{o.summary.fare.family}</bdi>}<p>{o.summary.refundable===true?t("قابل للاسترداد وفق الشروط","Refundable subject to terms"):o.summary.refundable===false?t("قيود الاسترداد","Refund restrictions"):t("الاسترداد غير محدد","Refund unspecified")}</p>{o.summary.baggage?.map((b,j)=><p key={j}>{bagLabel(b.type,t)} · {allowanceText(b,t)}</p>)??t("الأمتعة غير محددة","Baggage unspecified")}</div><strong>{format(o.summary.price)}</strong></button>)}</div></>}
  <p className="details-note"><Info size={20} aria-hidden="true"/><span>{t("يمكن اختيار المقاعد والحقائب الإضافية المتاحة وتعديلها بعد إدخال بيانات المسافرين وقبل الدفع. الأمتعة المشمولة في التذكرة لا يمكن حذفها من نفس السعر.","Available seats and additional bags can be selected or changed after traveller details and before payment. Included baggage cannot be removed from the same fare.")}</span></p><button className="primary full" disabled={busy} onClick={onContinue}>{t("المتابعة إلى بيانات المسافرين","Continue to traveller details")}{lang==="ar"?<ArrowLeft size={18}/>:<ArrowRight size={18}/>}</button></div>
 }

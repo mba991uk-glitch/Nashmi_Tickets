@@ -18,7 +18,7 @@ it("reports only a sent confirmation for the exact authorized, paid and confirme
   return {id,kind:"flights",status,paymentStatus};
  }));
  const result=await withConfirmationEmail(rows);
- expect(result.map(b=>b.confirmationEmailSent)).toEqual([true,false,false,undefined,undefined,undefined]);
+ expect(result.map(b=>b.confirmationEmailSent)).toEqual([true,false,true,undefined,undefined,undefined]);
 });
 it("does not prevent booking reads if email lookup fails",async()=>{
  const backup=mock.db;mock.db={select:()=>{throw Error("unavailable")}};

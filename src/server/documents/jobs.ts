@@ -4,6 +4,7 @@ import {db} from "@/database/db";
 import {config} from "@/config/env";
 import {unseal} from "../security/session";
 import {bookingNotification,deliverNotification,enqueueNotification,type ReceiptDetails} from "../email/send";
+import {withBookingConfirmationEmail} from "../email/confirmation-status";
 import {hotelInvoice} from "../booking/hotel-invoice";
 import {travelDocument} from "./service";
 import type {DocumentKind} from "./model";
@@ -69,8 +70,9 @@ export async function recoverNewNotifications(){
   sql`${bookings.encryptedDetails} IS NOT NULL AND EXISTS (SELECT 1 FROM booking_events e CROSS JOIN email_outbox_activation a WHERE a.id='phase07' AND e.booking_id=${bookings.id} AND (e.status='CONFIRMED' OR (${bookings.kind}='flights' AND e.status='BOOKING_PENDING')) AND e.payment_status='CONFIRMED' AND e.created_at>=a.activated_at)`,
   sql`(NOT EXISTS(SELECT 1 FROM email_events e WHERE e.key='payment/'||${bookings.id}::text)
    OR (${bookings.kind}='flights' AND ${bookings.status}='CONFIRMED' AND ${bookings.ticketStatus}='TICKETED' AND (NOT EXISTS(SELECT 1 FROM booking_document_jobs j WHERE j.key='flight-confirmation/'||${bookings.id}::text) OR NOT EXISTS(SELECT 1 FROM booking_document_jobs j WHERE j.key='flight-ticket/'||${bookings.id}::text)))
-   OR (${bookings.kind}<>'flights' AND (NOT EXISTS(SELECT 1 FROM email_events e WHERE e.key='confirmation/'||${bookings.id}::text) OR (${bookings.kind}='hotels' AND (NOT EXISTS(SELECT 1 FROM booking_document_jobs j WHERE j.key='hotel-voucher/'||${bookings.id}::text) OR NOT EXISTS(SELECT 1 FROM booking_document_jobs j WHERE j.key='hotel-invoice/'||${bookings.id}::text))))))`)).limit(10);
- for(const b of rows){try{if(!b.encryptedDetails)continue;const d=await unseal<ReceiptDetails>(b.encryptedDetails);await bookingNotification(b,d,"payment").catch(()=>false);if(b.kind!=="flights")await bookingNotification(b,d,"confirmation").catch(()=>false);await queueDocuments(b)}catch{}}
+   OR (${bookings.status}='CONFIRMED' AND NOT EXISTS(SELECT 1 FROM email_events e WHERE e.booking_id=${bookings.id} AND (e.key='confirmation/'||${bookings.id}::text OR (${bookings.kind}='flights' AND e.key='flight-confirmation/'||${bookings.id}::text AND e.status='SENT'))))
+   OR (${bookings.kind}='hotels' AND (NOT EXISTS(SELECT 1 FROM booking_document_jobs j WHERE j.key='hotel-voucher/'||${bookings.id}::text) OR NOT EXISTS(SELECT 1 FROM booking_document_jobs j WHERE j.key='hotel-invoice/'||${bookings.id}::text))))`)).limit(10);
+ for(const b of rows){try{if(!b.encryptedDetails)continue;const d=await unseal<ReceiptDetails>(b.encryptedDetails);await bookingNotification(b,d,"payment").catch(()=>false);if(b.status==="CONFIRMED"&&(await withBookingConfirmationEmail(b)).confirmationEmailSent!==true)await bookingNotification(b,d,"confirmation").catch(()=>false);await queueDocuments(b)}catch{}}
 }
 
 

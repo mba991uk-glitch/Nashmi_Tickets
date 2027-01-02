@@ -418,6 +418,23 @@
 .nt-storefront .flight-review .allowance svg,.nt-storefront .flight-review .fare-condition svg,.nt-storefront .flight-review .details-note svg{color:var(--review-gold);flex-shrink:0}
 .nt-storefront .flight-review .allowance p,.nt-storefront .flight-review .allowance small{color:var(--review-muted)}
 .nt-storefront .flight-review .fare-condition{align-items:center}
+.nt-storefront .flight-review .fare-terms-card{border:1px solid var(--review-line);border-radius:16px;background:var(--review-panel);color:var(--review-ink);padding:14px 16px;min-width:0}
+.nt-storefront .flight-review .fare-terms-card h3{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.fare-terms-rows{display:grid;grid-template-columns:minmax(0,1fr);margin:0}
+.fare-terms-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px;padding:12px 0;align-items:start}
+.fare-terms-row+.fare-terms-row{border-top:1px solid var(--review-line)}
+.fare-terms-row dt{display:flex;align-items:flex-start;gap:8px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.fare-terms-row dt svg,.fare-terms-extra summary svg{color:var(--review-gold);flex-shrink:0;margin-top:2px}
+.fare-terms-row dd{margin:0;min-width:0;font-size:13px;color:var(--review-muted);line-height:1.6;overflow-wrap:anywhere}
+.fare-terms-extra{border-top:1px solid var(--review-line);padding-top:10px;min-width:0}
+.fare-terms-extra h4,.fare-terms-extra summary{font-size:13px;color:var(--review-ink);font-weight:700;line-height:1.6;margin:0}
+.fare-terms-extra summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;min-height:44px;list-style:none}
+.fare-terms-extra summary::-webkit-details-marker{display:none}
+.fare-terms-extra[open] summary svg{transform:rotate(180deg)}
+.fare-terms-notes{display:grid;gap:7px;list-style:none;padding:0;margin:8px 0 0;min-width:0}
+.fare-terms-notes li{background:var(--review-soft);border-radius:9px;padding:9px 10px;color:var(--review-muted);font-size:13px;line-height:1.7;overflow-wrap:anywhere;white-space:pre-wrap;min-width:0;text-align:start}
+@media(max-width:360px){.fare-terms-row{grid-template-columns:minmax(0,1fr);gap:4px}.fare-terms-row dd{padding-inline-start:27px}}
+
 .nt-storefront .flight-review .fare-option{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,auto);gap:9px;min-height:64px}
 .nt-storefront .flight-review .fare-option>svg{color:var(--review-muted)}
 .nt-storefront .flight-review .fare-option>strong{border-inline-start:1px solid var(--review-line);padding-inline-start:10px;color:var(--review-ink);font-size:15px;white-space:normal;overflow-wrap:anywhere;max-width:125px}
@@ -606,6 +623,9 @@
 .nt-storefront .checkout-payment .modal-header button{background:#121842b8;border:1px solid #aeb8ef61;width:36px;height:36px;flex-shrink:0;display:grid;place-items:center}
 .nt-storefront .checkout-payment .checkout-steps .done span{border-color:var(--pay-line);color:var(--pay-ink);background:var(--pay-panel)}
 .nt-storefront .checkout-payment .checkout-steps .done::after{background:var(--pay-line)}
+.nt-storefront .checkout-payment .checkout-security-note{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;border:1px solid var(--pay-line);border-radius:12px;background:var(--pay-panel);color:var(--pay-muted);font-size:13px;line-height:1.75;min-width:0}
+.nt-storefront .checkout-payment .checkout-security-note svg{color:var(--pay-accent);flex-shrink:0;margin-top:3px}
+.nt-storefront .checkout-payment .checkout-security-note span{min-width:0;overflow-wrap:anywhere}
 .nt-storefront .checkout-payment>.back-details{align-self:flex-start;border-radius:99px;margin:2px 0 0;padding:10px 15px;font-size:13px;white-space:normal}
 .payment-section.payment-polished{display:grid;gap:14px;min-width:0;width:100%;margin:0;padding:0;border:0;background:transparent;color:var(--pay-ink)}
 .booking-card .payment-polished{--pay-bg:var(--pay-panel)}
@@ -996,3 +1016,16 @@
 .nt-storefront .nt-service-response,.ad-root .nt-admin-service-response{padding:10px;margin-top:5px;border-inline-start:3px solid #febf02;background:var(--bk-soft,var(--surface));border-radius:8px}
 .nt-storefront .nt-service-request p,.nt-service-text{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:420px){.nt-storefront .nt-service-section{padding:12px}.nt-storefront .nt-booking-filters button{flex-basis:84px}}
+
+
+/* My bookings: independent collapse and customer-only removal controls. */
+.nt-storefront .nt-booking-card-controls{display:flex;align-items:stretch;gap:8px;min-width:0}
+.nt-storefront .nt-booking-card-controls button{border:1px solid var(--bk-line);background:var(--bk-panel);border-radius:12px;min-height:44px;color:var(--bk-ink);padding:10px 12px}
+.nt-storefront .nt-booking-toggle{display:flex;align-items:center;text-align:start;gap:10px;flex:1;min-width:0}
+.nt-storefront .nt-booking-toggle svg{flex-shrink:0}
+.nt-storefront .nt-booking-toggle span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.nt-storefront .nt-booking-toggle small{color:var(--bk-muted);font-size:12px}
+.nt-storefront .nt-booking-card-controls .nt-booking-hide{display:grid;place-items:center;flex:0 0 46px;color:#b91c1c}
+[data-theme="dark"] .nt-storefront .nt-booking-card-controls .nt-booking-hide{color:#fca5a5}
+.nt-storefront .nt-booking-card-details{display:grid;gap:14px;min-width:0}
+.nt-storefront .nt-booking-card-details[hidden]{display:none}
