@@ -16,7 +16,7 @@ export const updateServiceRequestSchema=z.object({id:z.uuid(),version:z.number()
 const emailAddress=z.email().max(254).transform(v=>v.trim().toLowerCase());
 export const serviceCommandSchema=z.object({
  id:z.uuid(),version:z.number().int().min(1),requestId:z.uuid(),
- action:z.enum(["send-to-nuitee","send-price","send-execution","save-quote","reopen","close","record-reply","link-reply"]),
+ action:z.enum(["send-to-nuitee","send-price","send-execution","confirm-execution","save-quote","reopen","close","record-reply","link-reply"]),
  to:emailAddress.optional(),subject:z.string().trim().min(3).max(350).optional(),text:z.string().trim().min(10).max(20000).optional(),
  amountMinor:z.number().int().positive().max(10000000).optional(),currency:z.enum(["EUR","USD","JOD"]).optional(),
  quoteExpiresAt:z.iso.datetime().nullable().optional(),replyText:z.string().trim().min(1).max(20000).optional(),
@@ -30,6 +30,7 @@ type History={status:RequestStatus;message:string;at:string;actor:string};
 export type Workflow={
  nuiteeTo?:string;subject?:string;template?:string;sentAt?:string;executionSentAt?:string;
  replyText?:string;replyAt?:string;rejectionReason?:string;
+ executionReply?:{text:string;at:string;ticketId:string};executionConfirmedAt?:string;customerConfirmationSentAt?:string;
  quote?:{amountMinor:number;currency:string;expiresAt:string|null}|null;
  customerDecision?:"pending"|"approved"|"rejected"|null;
  payment?:{status:"none"|"pending"|"paid"|"failed"|"refunded";providerRef?:string;paidAt?:string;chargesId?:string;transactionId?:string;secretKey?:string};
@@ -99,12 +100,12 @@ export async function adminServiceQueue(page:number,box:ServiceBoxKey="new"){
  }
  const status=statusForBox(box);
  const [{total}]=await db().select({total:sql<number>`count(*)::int`}).from(requests).where(eq(requests.status,status));
- const rows=await db().select({id:requests.id,bookingId:requests.bookingId,category:requests.category,status:requests.status,unread:requests.unread,version:requests.version,updatedAt:requests.updatedAt,reference:bookings.reference,kind:bookings.kind,summary:bookings.summary})
+ const rows=await db().select({id:requests.id,bookingId:requests.bookingId,category:requests.category,status:requests.status,unread:requests.unread,version:requests.version,updatedAt:requests.updatedAt,reference:bookings.reference,kind:bookings.kind,summary:bookings.summary,encryptedWorkflow:requests.encryptedWorkflow})
   .from(requests).innerJoin(bookings,eq(bookings.id,requests.bookingId)).where(eq(requests.status,status))
   .orderBy(desc(requests.updatedAt),desc(requests.id)).limit(size).offset((page-1)*size);
  const departure=(summary:unknown)=>{const s=summary as {segments?:{departure?:string}[];date?:string}|null;return s?.segments?.[0]?.departure??s?.date??null};
  const sorted=box==="new"?[...rows].sort((a,b)=>String(departure(a.summary)??"9999").localeCompare(String(departure(b.summary)??"9999"))):rows;
- return {box,total:Number(total),page,pageSize:size,rows:sorted.map(({summary,...r})=>({...r,departure:departure(summary)}))};
+ return {box,total:Number(total),page,pageSize:size,rows:await Promise.all(sorted.map(async({summary,encryptedWorkflow,...r})=>({...r,departure:departure(summary),executionSentAt:box==="paid-execute"&&encryptedWorkflow?(await unseal<Workflow>(encryptedWorkflow)).executionSentAt??null:null})))};
 }
 async function bookingOf(r:Row):Promise<Booking>{const [b]=await db().select().from(bookings).where(eq(bookings.id,r.bookingId)).limit(1);if(!b)throw new AppError("NOT_FOUND",404);return b}
 function journey(b:Booking){
@@ -128,6 +129,7 @@ export async function adminServiceDetail(id:string,markRead=true){
   booking:{reference:b.reference,kind:b.kind,route:j.route,departure:j.departure,ticketNumber:j.ticketNumber,ticketStatus:b.ticketStatus},
   nuitee:{to:w.nuiteeTo??selectNuiteeAddress(j.departure),addresses:servicingAddresses,testAddress:testServicingAddress,subject:w.subject??buildSubject(templateInput),template:w.template??buildNuiteeTemplate(templateInput),sentAt:w.sentAt??null,executionSentAt:w.executionSentAt??null,servicingEnabled:config().NUITEE_SERVICING_ENABLED==="true"},
   reply:{text:w.replyText??null,at:w.replyAt??null,rejectionReason:w.rejectionReason??null},
+  execution:{reply:w.executionReply??null,confirmedAt:w.executionConfirmedAt??null,customerConfirmationSentAt:w.customerConfirmationSentAt??null},
   log:w.log??[],
  };
 }
@@ -135,6 +137,9 @@ function buildSubject(input:Parameters<typeof buildNuiteeTemplate>[0]){return su
 
 async function transition(r:Row,to:RequestStatus,w:Workflow,actor:string,note:string,unread=false){
  if(r.status!==to&&!allowedStatusChange(r.status as RequestStatus,to))throw new AppError("INVALID_INPUT",400);
+ // A generic status update cannot manufacture a payment or close a paid request.
+ if(to==="PAID_EXECUTE"&&w.payment?.status!=="paid")throw new AppError("INVALID_INPUT",400);
+ if(r.status==="PAID_EXECUTE"&&to!=="PAID_EXECUTE"&&(to!=="CLOSED"||!w.executionConfirmedAt||!w.customerConfirmationSentAt))throw new AppError("INVALID_INPUT",400);
  const history=await unseal<History[]>(r.encryptedHistory);
  const now=new Date();
  w.log=[...(w.log??[]),{at:now.toISOString(),actor,event:note}].slice(-100);
@@ -174,14 +179,14 @@ export async function serviceCommand(input:z.infer<typeof serviceCommandSchema>,
   case "link-reply":{
    if(!input.supportTicketId)throw new AppError("INVALID_INPUT",400);
    const [t]=await db().select().from(supportTickets).where(eq(supportTickets.id,input.supportTicketId)).limit(1);
-   if(!t||t.serviceRequestId)throw new AppError("INVALID_INPUT",400);
+   if(!t||t.serviceRequestId||!(r.status==="AT_NUITEE"||r.status==="PAID_EXECUTE"&&w.executionSentAt))throw new AppError("INVALID_INPUT",400);
    const [m]=await db().select().from(supportMessages).where(and(eq(supportMessages.ticketId,t.id),eq(supportMessages.direction,"IN"))).orderBy(desc(supportMessages.createdAt)).limit(1);
    if(!m)throw new AppError("NOT_FOUND",404);
    const p=await unseal<{from:string|null;text:string}>(m.encryptedPayload);
-   if(!isAcceptedReplySender(p.from,w.nuiteeTo))throw new AppError("INVALID_INPUT",400);
+   if(!isAcceptedReplySender(p.from,w.nuiteeTo)||r.status==="PAID_EXECUTE"&&(!w.executionSentAt||m.createdAt.getTime()<Date.parse(w.executionSentAt)||!p.text.trim()))throw new AppError("INVALID_INPUT",400);
    await db().update(supportTickets).set({serviceRequestId:r.id}).where(and(eq(supportTickets.id,t.id),sql`${supportTickets.serviceRequestId} IS NULL`));
    if(r.status==="AT_NUITEE")return done(await applyNuiteeReply(r,p.text,actor));
-   return done(r);
+   return done(await recordExecutionReply(r,p.text,t.id,m.createdAt));
   }
   case "save-quote":{
    if(r.status!=="NUITEE_REPLIED"||!input.amountMinor||!input.currency)throw new AppError("INVALID_INPUT",400);
@@ -201,15 +206,31 @@ export async function serviceCommand(input:z.infer<typeof serviceCommandSchema>,
    return done(await transition(r,"AT_CUSTOMER",w,actor,"أُرسل السعر إلى العميل"));
   }
   case "send-execution":{
-   if(r.status!=="PAID_EXECUTE"||w.payment?.status!=="paid"||!w.quote)throw new AppError("INVALID_INPUT",400);
+   if(r.status!=="PAID_EXECUTE"||w.payment?.status!=="paid"||!w.quote||w.executionSentAt)throw new AppError("INVALID_INPUT",400);
    const to=w.nuiteeTo??selectNuiteeAddress(j.departure);
    if(config().NUITEE_SERVICING_ENABLED!=="true"&&!isTestServicingAddress(to))throw new AppError("SERVICE_UNAVAILABLE",409);
    const text=input.text??buildExecutionTemplate({...templateInput,quoteAmount:(w.quote.amountMinor/100).toFixed(2),currency:w.quote.currency});
-   await sendSupportEmail(to,input.subject??buildSubject(templateInput),text,"service-execution/"+input.requestId);
-   w.executionSentAt=new Date().toISOString();
-   const updated=await transition(r,"CLOSED",w,actor,"أُرسل أمر التنفيذ إلى نويتي وأُغلق الطلب");
-   await addEvent(r.id,"CLOSED","closed/"+input.requestId,"اكتمل الطلب "+requestReference(r.id)+" وأُرسل أمر التنفيذ إلى نويتي.");
-   return done(updated);
+   await sendSupportEmail(to,input.subject??buildSubject(templateInput),text,"service-execution/"+r.id);
+   w.executionSentAt=new Date().toISOString();w.nuiteeTo=to;
+   w.commands={...(w.commands??{}),[input.requestId]:input.action};
+   await transition(r,"PAID_EXECUTE",w,actor,"أُرسل أمر التنفيذ إلى نويتي — بانتظار تأكيد التنفيذ");
+   return adminServiceDetail(r.id,false);
+  }
+  case "confirm-execution":{
+   // Only an administrator reviewing a linked post-execution provider reply can confirm completion.
+   if(r.status!=="PAID_EXECUTE"||w.payment?.status!=="paid"||!w.executionSentAt||!w.executionReply?.text)throw new AppError("INVALID_INPUT",400);
+   const d=b.encryptedDetails?await unseal<ReceiptDetails>(b.encryptedDetails):null;
+   if(!d?.contact.email)throw new AppError("SERVICE_UNAVAILABLE",409);
+   const ar=d.language==="ar",ref=requestReference(r.id);
+   const subject=ar?"تأكيد تنفيذ طلب الخدمة "+ref:"Service request completed "+ref;
+   const text=ar?"تم تأكيد تنفيذ طلب الخدمة "+ref+" المرتبط بحجزك "+(b.reference??"—")+". يمكنك متابعة تفاصيل حجزك من موقع نشمي تكتس. شكرًا لاختيارك نشمي تكتس.":"Your service request "+ref+" for booking "+(b.reference??"—")+" has been confirmed as completed. You can review your booking in Nashmi Tickets. Thank you for choosing Nashmi Tickets.";
+   // Stable key across retries; leave the request open if Resend does not accept the email.
+   await sendSupportEmail(d.contact.email,subject,text,"service-completed/"+r.id);
+   w.executionConfirmedAt=new Date().toISOString();w.customerConfirmationSentAt=w.executionConfirmedAt;
+   w.commands={...(w.commands??{}),[input.requestId]:input.action};
+   const updated=await transition(r,"CLOSED",w,actor,"تم تأكيد التنفيذ وإرسال رسالة التأكيد للعميل");
+   await addEvent(r.id,"CLOSED","closed/"+r.id,"تم تنفيذ الطلب "+ref+" وأُرسل التأكيد للعميل.");
+   return adminServiceDetail(updated.id,false);
   }
   case "reopen":{
    if(r.status!=="REJECTED")throw new AppError("INVALID_INPUT",400);
@@ -217,7 +238,7 @@ export async function serviceCommand(input:z.infer<typeof serviceCommandSchema>,
    return done(await transition(r,"NEW",w,actor,input.note??"أُعيد فتح الطلب"));
   }
   case "close":{
-   if(r.status==="CLOSED")throw new AppError("INVALID_INPUT",400);
+   if(r.status==="CLOSED"||r.status==="PAID_EXECUTE"||w.payment?.status==="pending")throw new AppError("INVALID_INPUT",400);
    const updated=await transition(r,"CLOSED",w,actor,input.note??"أُغلق الطلب");
    await addEvent(r.id,"CLOSED","closed/"+input.requestId,"أُغلق الطلب "+requestReference(r.id)+".");
    return done(updated);
@@ -238,6 +259,14 @@ async function applyNuiteeReply(r:Row,text:string,actor:string){
  await addEvent(r.id,"NUITEE_REPLY","reply/"+r.id+"/"+r.version,"وصل رد نويتي للطلب "+requestReference(r.id)+(w.quote?". السعر "+(w.quote.amountMinor/100).toFixed(2)+" "+w.quote.currency+" — راجعه وأرسله للعميل.":"."));
  return updated;
 }
+async function recordExecutionReply(r:Row,text:string,ticketId:string,receivedAt:Date){
+ const w=await workflowOf(r);
+ // No automatic classification of arbitrary email text as successful execution.
+ if(!w.executionSentAt||receivedAt.getTime()<Date.parse(w.executionSentAt)||!text.trim())return r;
+ if(w.executionReply&&Date.parse(w.executionReply.at)>receivedAt.getTime())return r;
+ w.executionReply={text:text.slice(0,20000),ticketId,at:receivedAt.toISOString()};
+ return transition(r,"PAID_EXECUTE",w,"nuitee","وصل رد بشأن التنفيذ — راجع النتيجة قبل إغلاق الطلب",true);
+}
 /** Called from the existing inbox import: link a Nuitee reply by subject reference. Inbox page untouched. */
 export async function linkInboundNuiteeReply(ticketId:string,sender:string|null,subject:string,text:string){
  const requestId=parseSubjectReference(subject);if(!requestId)return false;
@@ -247,6 +276,12 @@ export async function linkInboundNuiteeReply(ticketId:string,sender:string|null,
  if(!isAcceptedReplySender(sender,w.nuiteeTo))return false;
  await db().update(supportTickets).set({serviceRequestId:r.id}).where(and(eq(supportTickets.id,ticketId),sql`${supportTickets.serviceRequestId} IS NULL`));
  if(r.status==="AT_NUITEE")await applyNuiteeReply(r,text,"nuitee");
+ else if(r.status==="PAID_EXECUTE"&&w.executionSentAt){
+  const [t]=await db().select({serviceRequestId:supportTickets.serviceRequestId}).from(supportTickets).where(eq(supportTickets.id,ticketId)).limit(1);
+  if(t?.serviceRequestId!==r.id)return false;
+  const [m]=await db().select({createdAt:supportMessages.createdAt,payload:supportMessages.encryptedPayload}).from(supportMessages).where(and(eq(supportMessages.ticketId,ticketId),eq(supportMessages.direction,"IN"))).orderBy(desc(supportMessages.createdAt)).limit(1);
+  if(m){const p=await unseal<{from:string|null;subject:string;text:string}>(m.payload);if(isAcceptedReplySender(p.from,w.nuiteeTo)&&parseSubjectReference(p.subject)===r.id)await recordExecutionReply(r,p.text,ticketId,m.createdAt);}
+ }
  return true;
 }
 export async function unmatchedNuiteeReplies(){
@@ -280,8 +315,12 @@ export async function customerDecision(input:z.infer<typeof customerDecisionSche
  if(input.decision==="confirm-paid"){
   if(w.payment?.status!=="pending"||!w.payment.chargesId||!w.payment.transactionId||!b.providerId)throw new AppError("INVALID_INPUT",400);
   const res=await provider("/flights/bookings/"+encodeURIComponent(b.providerId)+"/extra-charges/charges",{chargesId:w.payment.chargesId,payment:{method:"TRANSACTION_ID",transactionId:w.payment.transactionId}});
-  const lines=res?.data?.extraChargesDetails??res?.extraChargesDetails??[];
-  if(Array.isArray(lines)&&lines.length&&!lines.some((l:any)=>l?.chargesId===w.payment!.chargesId&&(l?.status==="paid"||!l?.status)))throw new AppError("PAYMENT_UNAVAILABLE",409);
+  // Nuitee's confirmation endpoint persists the extra-charge batch. An HTTP 200,
+  // empty result, old/mismatched charge or missing status is not proof of payment.
+  const result=res?.data;
+  const lines=result?.extraChargesDetails;
+  const matching=Array.isArray(lines)?lines.filter((l:any)=>l?.chargesId===w.payment!.chargesId):[];
+  if(result?.bookingId!==b.providerId||matching.length!==1||!matching.every((l:any)=>l.status==="paid"&&l.transactionId===w.payment!.transactionId&&l.paymentMethod==="TRANSACTION_ID"&&l.currency===w.quote!.currency&&typeof l.amount==="number"&&Number.isFinite(l.amount)&&Math.round(l.amount*100)===w.quote!.amountMinor))throw new AppError("PAYMENT_UNAVAILABLE",409);
   w.payment={status:"paid",providerRef:w.payment.transactionId,paidAt:new Date().toISOString(),chargesId:w.payment.chargesId,transactionId:w.payment.transactionId};
   w.customerDecision="approved";
   return view(await transition(row,"PAID_EXECUTE",w,"customer","دفع العميل سعر الطلب داخل الموقع",true));
@@ -301,5 +340,6 @@ export async function updateServiceRequest(input:z.infer<typeof updateServiceReq
  if(!r)throw new AppError("NOT_FOUND",404);
  if(r.version!==input.version)throw new AppError("VERSION_CONFLICT",409);
  const w=await workflowOf(r);
+ if(input.status==="PAID_EXECUTE"||r.status==="PAID_EXECUTE"||w.payment?.status==="pending"&&input.status!==r.status)throw new AppError("INVALID_INPUT",400);
  return view(await transition(r,input.status,w,actor,input.message));
 }

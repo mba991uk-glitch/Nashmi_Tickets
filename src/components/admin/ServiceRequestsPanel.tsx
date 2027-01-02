@@ -8,9 +8,9 @@ import {requestLabels,requestStatusLabels,type RequestCategory,type RequestStatu
 import {serviceBoxes,testServicingAddress,type ServiceBoxKey} from "@/shared/service-workflow";
 
 type Box={key:ServiceBoxKey;label:[string,string];total:number;unread:number};
-type Row={id:string;bookingId?:string;category:RequestCategory;status:RequestStatus;unread:boolean;version:number;updatedAt?:string;createdAt?:string;reference:string|null;kind:string;departure?:string|null;note?:string};
+type Row={id:string;bookingId?:string;category:RequestCategory;status:RequestStatus;unread:boolean;version:number;updatedAt?:string;createdAt?:string;reference:string|null;kind:string;departure?:string|null;note?:string;executionSentAt?:string|null};
 type Queue={box:ServiceBoxKey;rows:Row[];page:number;total:number;pageSize:number};
-type Detail=ServiceRequestView&{reference:string;customer:{name:string|null;email:string|null;phone:string|null};booking:{reference:string|null;kind:string;route:string|null;departure:string|null;ticketNumber:string|null;ticketStatus:string};nuitee:{to:string;addresses:readonly {value:string;label:readonly [string,string]}[];subject:string;template:string;sentAt:string|null;executionSentAt:string|null;servicingEnabled:boolean;testAddress:string};reply:{text:string|null;at:string|null;rejectionReason:string|null};log:{at:string;actor:string;event:string}[]};
+type Detail=ServiceRequestView&{reference:string;customer:{name:string|null;email:string|null;phone:string|null};booking:{reference:string|null;kind:string;route:string|null;departure:string|null;ticketNumber:string|null;ticketStatus:string};nuitee:{to:string;addresses:readonly {value:string;label:readonly [string,string]}[];subject:string;template:string;sentAt:string|null;executionSentAt:string|null;servicingEnabled:boolean;testAddress:string};reply:{text:string|null;at:string|null;rejectionReason:string|null};execution:{reply:{text:string;at:string;ticketId:string}|null;confirmedAt:string|null;customerConfirmationSentAt:string|null};log:{at:string;actor:string;event:string}[]};
 type Unmatched={id:string;mailbox:string;email:string|null;subject:string;updatedAt:string};
 
 export function ServiceRequestsPanel({openBooking}:{openBooking:(id:string)=>void}){
@@ -41,7 +41,8 @@ export function ServiceRequestsPanel({openBooking}:{openBooking:(id:string)=>voi
    </div>
    <span className="ad-service-row-actions">
     <button className="ad-btn small" onClick={()=>setSelected(r.id)}>{t("عرض","View")}</button>
-    {activeBox.action&&<button className="ad-btn small primary" disabled={busy!==null} onClick={()=>command(r,box==="new"?"send-to-nuitee":box==="nuitee-replies"?"send-price":"send-execution")}>{t(activeBox.action[0],activeBox.action[1])}</button>}
+    {box==="paid-execute"&&r.executionSentAt&&<small>{t("بانتظار تأكيد التنفيذ","Awaiting execution confirmation")}</small>}
+    {activeBox.action&&!(box==="paid-execute"&&r.executionSentAt)&&<button className="ad-btn small primary" disabled={busy!==null} onClick={()=>command(r,box==="new"?"send-to-nuitee":box==="nuitee-replies"?"send-price":"send-execution")}>{t(activeBox.action[0],activeBox.action[1])}</button>}
    </span>
   </div>)}</div><Pagination {...q.data} onPage={setPage}/></>:<Empty/>}
  </Panel>;
@@ -120,9 +121,15 @@ function RequestDetail({id,close,openBooking,unmatched}:{id:string;close:()=>voi
     <p>{t("حالة الدفع","Payment status")}: {row.paymentStatus==="paid"?t("دفع وتم التحقق","Paid and verified"):row.paymentStatus==="failed"?t("فشل الدفع — يستطيع العميل المحاولة من جديد","Payment failed — customer may retry"):t("لم يدفع بعد","Not paid yet")}</p>
    </Section>
    <Section title={t("التنفيذ والإغلاق","Execution & closure")}>
-    <button className="ad-btn primary" disabled={busy||row.status!=="PAID_EXECUTE"||row.paymentStatus!=="paid"||(!row.nuitee.servicingEnabled&&row.nuitee.to!==testServicingAddress)} onClick={()=>command("send-execution")}>{t("إرسال أمر التنفيذ إلى نويتي","Send execution order to Nuitee")}</button>
-    {row.status!=="CLOSED"&&<button className="ad-btn danger" disabled={busy} onClick={()=>command("close")}>{t("إغلاق الطلب","Close request")}</button>}
-    {row.nuitee.executionSentAt&&<small><DateText date={row.nuitee.executionSentAt}/></small>}
+    <button className="ad-btn primary" disabled={busy||row.status!=="PAID_EXECUTE"||row.paymentStatus!=="paid"||!!row.nuitee.executionSentAt||(!row.nuitee.servicingEnabled&&row.nuitee.to!==testServicingAddress)} onClick={()=>command("send-execution")}>{t("إرسال أمر التنفيذ إلى نويتي","Send execution order to Nuitee")}</button>
+    {row.status!=="CLOSED"&&row.status!=="PAID_EXECUTE"&&row.paymentStatus!=="pending"&&<button className="ad-btn danger" disabled={busy} onClick={()=>command("close")}>{t("إغلاق الطلب","Close request")}</button>}
+    {row.nuitee.executionSentAt&&<><small><DateText date={row.nuitee.executionSentAt}/></small>
+     {row.status==="PAID_EXECUTE"&&<p>{t("أُرسل أمر التنفيذ — بانتظار تأكيد نويتي","Execution order sent — awaiting Nuitee confirmation")}</p>}
+     {row.execution.reply&&<><Field label={t("رد نويتي بشأن التنفيذ","Nuitee execution reply")}><p className="nt-service-text" dir="auto">{row.execution.reply.text}</p><small><DateText date={row.execution.reply.at}/></small></Field>
+      {row.status==="PAID_EXECUTE"&&<><Notice>{t("راجع الرد وتأكد أن الخدمة نُفذت فعليًا، وليس مجرد استلام الطلب.","Review the reply and verify the service was actually completed, not merely acknowledged.")}</Notice><button className="ad-btn primary" disabled={busy} onClick={()=>command("confirm-execution")}>{t("تحققت من التنفيذ — أرسل التأكيد وأغلق","Execution verified — notify customer and close")}</button></>}</>}
+     {row.status==="PAID_EXECUTE"&&unmatched.length>0&&<Field label={t("ربط رد التنفيذ","Link execution reply")}><div className="ad-list">{unmatched.map(u=><div className="ad-list-row" key={u.id}><div><b dir="ltr">{u.email}</b><small dir="auto">{u.subject}</small></div><button className="ad-btn small" disabled={busy} onClick={()=>command("link-reply",{supportTicketId:u.id})}>{t("ربط بهذا الطلب","Link to this request")}</button></div>)}</div></Field>}
+     {row.execution.customerConfirmationSentAt&&<p>{t("أُرسل تأكيد التنفيذ للعميل","Completion confirmation sent to customer")} · <DateText date={row.execution.customerConfirmationSentAt}/></p>}
+    </>}
    </Section>
    <Section title={t("السجل","Log")}>
     {row.log.length?row.log.map((l,i)=><div key={i} className="nt-admin-service-response"><small><DateText date={l.at}/></small><p dir="auto">{l.event}</p></div>):<p>{t("لا أحداث بعد.","No events yet.")}</p>}
