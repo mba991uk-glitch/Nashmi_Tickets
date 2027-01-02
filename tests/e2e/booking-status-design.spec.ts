@@ -11,6 +11,7 @@ for(const english of [false,true])test((english?"English":"Arabic")+" booking re
   if(path==="/api/cancel-quote")return route.fulfill({json:quote});
   if(path==="/api/cancel")return route.fulfill({json:cancelled});
   if(path==="/api/refresh")return route.fulfill({json:++refreshCount===1?{...cancelled,paymentStatus:"REFUND_REVIEW",cancellation:{...cancelled.cancellation,transferred:{...refund,amount:50}}}:{...cancelled,paymentStatus:"REFUND_ISSUED",cancellation:{...cancelled.cancellation,transferred:refund,refundIssuedAt:"2026-12-31T02:06:00Z",attention:null}}});
+  if(path==="/api/bookings")return route.fulfill({json:{bookings:[{...original,confirmationEmailSent:true}]}});
   if(path==="/api/booking")return route.fulfill({json:{...original,confirmationEmailSent:emailSent}});
   return route.fulfill({status:503,json:{error:"UNAVAILABLE"}});
  });
@@ -46,4 +47,10 @@ for(const english of [false,true])test((english?"English":"Arabic")+" booking re
  await expect(progress.locator("li.complete")).toHaveCount(4);
  emailSent=false;await page.goto("/payment-return?id=test");
  await expect(page.locator(".booking-email-notice")).toHaveClass(/email-awaiting/);
+ await expect(page.locator(".booking-email-notice")).not.toContainText(english?"Your confirmation email has been sent":"تم إرسال رسالة التأكيد");
+ emailSent=true;
+ await expect(page.locator(".booking-email-notice")).toContainText(english?"Your confirmation email has been sent":"تم إرسال رسالة التأكيد",{timeout:20000});
+ await page.goto("/my-bookings");
+ await expect(page.locator(".booking-ticket")).toBeVisible();
+ await expect(page.locator(".booking-email-notice")).toHaveCount(0);
 });

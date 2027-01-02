@@ -23,6 +23,8 @@ for(const lang of ["ar","en"])for(const theme of ["light","dark"])test(`payment 
  await expect(modal.locator(".checkout-steps .done svg")).toHaveCount(3);
  await expect(modal.locator(".payment-charge strong")).toHaveText(/(?:653\.69\s*USD|USD\s*653\.69)/);
  await expect(modal.locator(".payment-notes p")).toHaveCount(2);
+ await expect(modal.locator(".checkout-security-note")).toContainText(lang==="ar"?"نستخدم تقنيات تشفير حديثة":"We use modern encryption");
+ await expect(modal.locator(".cancel-status-note")).toHaveCount(0);
  await expect(modal.locator(".payment-launch")).toHaveCSS("background-color","rgb(255, 196, 0)");
  expect(paymentCalls).toBe(0);
  async function fit(){for(const width of [320,390,430,760,1440]){await page.setViewportSize({width,height:900});const result=await modal.evaluate(e=>({overflow:e.scrollWidth>e.clientWidth+1,fit:[...e.querySelectorAll(".payment-charge,.payment-receipt,.payment-launch,.payment-target,.payment-notes")].every(x=>{const r=x.getBoundingClientRect(),m=e.getBoundingClientRect();return r.width===0||r.left>=m.left-1&&r.right<=m.right+1}),photo:getComputedStyle(e.querySelector(".modal-header")!,"::before").backgroundImage}));expect(result.overflow||!result.fit,JSON.stringify({width,lang,theme,result})).toBe(false);expect(result.photo).toContain("/sky-nashmi.webp")}}

@@ -261,7 +261,11 @@ async function applyProviderResult(b:Row,r:any){
 async function notifyBooking(updated:Row,details?:Details){
  if(updated.paymentStatus==="CONFIRMED"&&details&&["BOOKING_PENDING","CONFIRMED"].includes(updated.status)&&updated.reference){
   try{await bookingNotification(updated,details,"payment")}catch{/* Email failure must never reverse payment or booking state. */}
-  if(updated.status==="CONFIRMED"){if(updated.kind!=="flights"){try{await bookingNotification(updated,details,"confirmation")}catch{}}try{await queueDocuments(updated)}catch{}}
+  if(updated.status==="CONFIRMED"){
+   // Booking confirmation is a text receipt, independent of ticket/PDF issuance.
+   try{await bookingNotification(updated,details,"confirmation")}catch{}
+   try{await queueDocuments(updated)}catch{}
+  }
  }
 }
 async function completeCheckedPayment(b:Row){

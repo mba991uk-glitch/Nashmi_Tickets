@@ -623,6 +623,9 @@
 .nt-storefront .checkout-payment .modal-header button{background:#121842b8;border:1px solid #aeb8ef61;width:36px;height:36px;flex-shrink:0;display:grid;place-items:center}
 .nt-storefront .checkout-payment .checkout-steps .done span{border-color:var(--pay-line);color:var(--pay-ink);background:var(--pay-panel)}
 .nt-storefront .checkout-payment .checkout-steps .done::after{background:var(--pay-line)}
+.nt-storefront .checkout-payment .checkout-security-note{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;border:1px solid var(--pay-line);border-radius:12px;background:var(--pay-panel);color:var(--pay-muted);font-size:13px;line-height:1.75;min-width:0}
+.nt-storefront .checkout-payment .checkout-security-note svg{color:var(--pay-accent);flex-shrink:0;margin-top:3px}
+.nt-storefront .checkout-payment .checkout-security-note span{min-width:0;overflow-wrap:anywhere}
 .nt-storefront .checkout-payment>.back-details{align-self:flex-start;border-radius:99px;margin:2px 0 0;padding:10px 15px;font-size:13px;white-space:normal}
 .payment-section.payment-polished{display:grid;gap:14px;min-width:0;width:100%;margin:0;padding:0;border:0;background:transparent;color:var(--pay-ink)}
 .booking-card .payment-polished{--pay-bg:var(--pay-panel)}
