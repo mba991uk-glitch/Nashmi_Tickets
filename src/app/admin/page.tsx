@@ -10,7 +10,7 @@ export const metadata:Metadata={
  description:"Nashmi Tickets — secure administration",
  manifest:"/admin.webmanifest",
  appleWebApp:{capable:true,title:"Nashmi Admin",statusBarStyle:"default"},
- icons:{icon:"/admin-icon-192.png",apple:"/admin-icon-192.png"},
+ icons:{icon:"/admin-icon-192.png?v=2",apple:"/admin-icon-192.png?v=2"},
  robots:{index:false,follow:false},
 };
 export const dynamic="force-dynamic";

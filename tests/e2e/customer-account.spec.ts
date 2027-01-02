@@ -60,3 +60,41 @@ test("fold and remove current and past bookings from the customer list only",asy
  await expect(page.getByText("No bookings for this email")).toBeVisible();
  expect(hidden).toEqual(["past","current"]);
 });
+
+test("account dashboard opens focused sections, preserves stored details and supports both themes",async({page})=>{
+ let profile={firstName:"Amir",lastName:"Example",birthday:"1990-05-04",phone:"+962790123456",gender:"M",passportNumber:"P1234567",passportExpiry:"2030-01-02",nationality:"JO",passportIssueCountry:"JO"};
+ await page.addInitScript(()=>{localStorage.setItem("nt_lang","en");localStorage.setItem("nt_theme","dark")});
+ await page.route("**/api/**",route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path==="/api/account/status")return route.fulfill({json:{mode:"account",email:"long-customer-email-address@example.test",profile}});
+  if(path==="/api/account/profile"){profile=route.request().postDataJSON();return route.fulfill({json:{ok:true}})}
+  return route.fulfill({status:503,json:{error:"UNAVAILABLE"}});
+ });
+ for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:844});await page.goto("/login");
+  await expect(page.getByRole("heading",{name:"My account",exact:true})).toBeVisible();
+  await expect(page.getByText("Email verified")).toBeVisible();
+  await expect(page.getByLabel("Passport number")).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole("link",{name:/Personal information/}).click();
+ await expect(page.getByRole("heading",{name:"Personal information"})).toBeVisible();
+ await page.getByLabel("First name").fill("New name");await page.getByRole("button",{name:"Save changes"}).click();
+ await expect(page.getByRole("status").filter({hasText:"Changes saved successfully."})).toBeVisible();
+ expect(profile.passportNumber).toBe("P1234567");
+ await page.getByRole("link",{name:"Back"}).click();
+ await expect(page.getByText("Hello, New name")).toBeVisible();
+ await page.getByRole("link",{name:/Travel documents/}).click();
+ await page.getByLabel("Passport number").fill("P7654321");await page.getByRole("button",{name:"Save changes"}).click();
+ await expect(page.getByRole("status").filter({hasText:"Changes saved successfully."})).toBeVisible();
+ expect(profile.firstName).toBe("New name");
+ await page.getByRole("link",{name:"Back"}).click();
+ await page.getByRole("link",{name:/^Security/}).click();
+ await page.getByRole("link",{name:/Change email/}).click();await expect(page.getByLabel("New email")).toBeVisible();
+ await expect(page.getByLabel("Current password")).toHaveCount(0);
+ await page.getByRole("link",{name:"Back"}).click();
+ await page.getByRole("link",{name:/Change password/}).click();await expect(page.getByLabel("Current password")).toBeVisible();
+ await page.getByRole("button",{name:"Light mode"}).click();await expect(page.locator("html")).toHaveAttribute("data-theme","light");
+ await page.goto("/login#passport");await expect(page.getByLabel("Passport number")).toHaveValue("P7654321");
+});

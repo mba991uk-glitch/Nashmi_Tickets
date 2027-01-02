@@ -93,3 +93,10 @@
 [data-admin-theme="dark"] .ad-support-message.outgoing{border-inline-start-color:#e8bc19}
 .ad-root[data-admin-theme="dark"] .nt-admin-service-response{background:var(--ad-subtle);color:var(--ad-ink)}
 @media(max-width:720px){[data-admin-theme="dark"] .ad-table-row{background:var(--ad-surface)}[data-admin-theme="dark"] .ad-table-row:hover{background:var(--ad-subtle)}.ad-login-brand .ad-top-controls{gap:5px}.ad-login-brand .ad-top-controls .ad-btn{padding:7px}.ad-menu-toggle .ad-menu-unread{inset-inline-end:-6px}}
+
+/* Shared Nashmi aircraft wordmark; admin app retains its separate lock badge. */
+.ad-brand img{object-fit:contain;flex-shrink:0}
+.ad-brand b{font-style:italic}
+.ad-brand b span{color:#ffca0b;font-weight:800}
+.ad-login .ad-brand b span{color:#946700}
+[data-admin-theme=dark].ad-login .ad-brand b span{color:#ffca0b}
