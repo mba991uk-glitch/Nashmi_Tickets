@@ -22,17 +22,17 @@ describe("hotel phase 4",()=>{
  it("rejects incomplete or duplicate occupancy rates, keeps supplier names and per-room boards",()=>{expect(hotelRoomRates([rates[0]],party)).toBeNull();expect(hotelRoomRates([rates[0],rates[0]],party)).toBeNull();expect(hotelRoomRates([{...rates[0],adultCount:2},rates[1]],party)).toBeNull();expect(hotelHeadline(selected)).toEqual({subtitle:"Standard Room · Family Room",board:undefined})});
  it("matches exact mapped room and exact property only, static content cannot override price",()=>{const info={id:"h1",hotelDescription:"<b>Sea view property</b>",hotelFacilities:[{name:"Pool"}],hotelImages:[{url:"https://image.test/p.jpg"}],location:{latitude:0,longitude:10},rooms:[{id:11,description:"Correct room",photos:[{url:"https://image.test/r.jpg"}],roomAmenities:[{name:"Wi-Fi"}]},{id:999,description:"Wrong room"}]};const detail=hotelDetails(info,summary)!;expect(detail.hotelContent?.rooms).toEqual([expect.objectContaining({occupancyNumber:1,description:"Correct room",photos:["https://image.test/r.jpg"]})]);expect(detail.hotelContent?.coordinates).toEqual({lat:0,lng:10});expect(detail.hotelContent?.description).toBe("Sea view property");expect(detail.price).toBeUndefined();expect(hotelDetails({...info,id:"wrong"},summary)).toBeNull();expect(hotelDetails({...info,rooms:[info.rooms[0],info.rooms[0]]},summary)?.hotelContent?.rooms).toEqual([])});
  it("keeps unavailable details unknown and separates included, excluded and uncertain fees",()=>{expect(hotelListing({rating:999,stars:0,main_photo:"http://unsafe"})).toMatchObject({rating:undefined,stars:undefined,image:undefined});expect(hotelFees([{retailRate:{taxesAndFees:[{amount:1,currency:"USD",included:true},{amount:2,currency:"USD",included:false},{amount:3,currency:"USD"},{amount:-10,currency:"USD"}]}}]).map(f=>f.included)).toEqual([true,false,null]);expect(policy([{cancellationPolicies:{refundableTag:"RFN",cancelPolicyInfos:[{amount:20,currency:"wrong"}]}}])[0].tag).toBe("")});
- it("uses bounded provider pagination, nationality, name, mapped fallback and exact checkout token",async()=>{
+ it("uses bounded provider pagination, name, mapped fallback and exact checkout token without nationality",async()=>{
   const hotels=Array.from({length:30},(_,i)=>({id:"h"+(i+1),name:"Grand "+i,stars:4}));
   const rate=(hotelId:string,offerId:string,price:number)=>({hotelId,roomTypes:[{offerId,offerRetailRate:{amount:price,currency:"USD"},rates}]});
   upstream.mockResolvedValueOnce({data:hotels}).mockResolvedValueOnce({data:[rate("h1","offer1",120)]}).mockResolvedValueOnce({data:[rate("h2","offer2",130),rate("wrong","bad",1)]});
   const result=await search(input,"owner");
   expect(result.hotelPage).toEqual({offset:30,hasMore:true,propertiesChecked:30});expect(result.offers).toHaveLength(2);
   expect(upstream.mock.calls[0][0]).toContain("hotelName=Grand");expect(upstream.mock.calls[0][0]).toContain("offset=30");
-  expect(upstream.mock.calls[1][1]).toMatchObject({roomMapping:true,guestNationality:"DE",occupancies:[{adults:2,children:[9]},{adults:1,children:[3]}]});expect(upstream.mock.calls[2][1].hotelIds).not.toContain("h1");
+  expect(upstream.mock.calls[1][1]).toMatchObject({roomMapping:true,occupancies:[{adults:2,children:[9]},{adults:1,children:[3]}]});expect(upstream.mock.calls[1][1]).not.toHaveProperty("guestNationality");expect(upstream.mock.calls[2][1]).not.toHaveProperty("guestNationality");expect(upstream.mock.calls[2][1].hotelIds).not.toContain("h1");
   expect((await readOffer(result.offers[1].token,"owner")).providerOfferId).toBe("offer2");await expect(readOffer(result.offers[1].token,"other")).rejects.toThrow("OFFER_UNAVAILABLE");
  });
- it("accepts simplified search with no hotel name or guest nationality and keeps the existing provider default",async()=>{
+ it("accepts simplified search with no hotel name or guest nationality and sends no nationality to the provider",async()=>{
   const {hotelName: _name,nationality: _nationality,...simplified}=input;
   const parsed=hotelSearch.parse(simplified);
   expect(parsed).not.toHaveProperty("hotelName");expect(parsed).not.toHaveProperty("nationality");
@@ -40,7 +40,9 @@ describe("hotel phase 4",()=>{
   await search(parsed,"owner");
   const url=new URL(upstream.mock.calls[0][0],"https://provider.test");
   expect(url.searchParams.has("hotelName")).toBe(false);
-  expect(upstream.mock.calls[1][1]).toMatchObject({guestNationality:"JO",occupancies:[{adults:2,children:[9]},{adults:1,children:[3]}]});
+  expect(upstream.mock.calls[1][1]).toMatchObject({occupancies:[{adults:2,children:[9]},{adults:1,children:[3]}]});
+  expect(upstream.mock.calls[1][1]).not.toHaveProperty("guestNationality");expect(upstream.mock.calls[2][1]).not.toHaveProperty("guestNationality");
+  expect(hotelSearch.parse({...simplified,nationality:"DE"})).not.toHaveProperty("nationality");
  });
  it("does not mistake no availability for an integration failure",async()=>{upstream.mockResolvedValueOnce({data:[{id:"h1",name:"One"}]}).mockResolvedValueOnce({data:[]}).mockResolvedValueOnce({data:[]});const r=await search(input,"owner");expect(r.offers).toEqual([]);expect(r.hotelPage?.hasMore).toBe(false)});
 });

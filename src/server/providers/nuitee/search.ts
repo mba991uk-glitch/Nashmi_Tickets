@@ -59,7 +59,7 @@ async function collect(input:SearchInput,c:Awaited<ReturnType<typeof getSettings
  if(page){page.propertiesChecked=hotelIds.length;page.hasMore=hotels.length===HOTEL_PAGE_SIZE&&offset<HOTEL_MAX_OFFSET;}
  if(!hotelIds.length)return [];
  const occupancies=hotelOccupancies(input).map(({adults,children})=>({adults,...(children.length?{children}:{})}));
- const query={hotelIds,occupancies,currency:"USD",guestNationality:input.nationality??"JO",checkin:input.date,checkout:input.checkout,margin:markup,maxRatesPerHotel:8,timeout:12,roomMapping:true};
+ const query={hotelIds,occupancies,currency:"USD",checkin:input.date,checkout:input.checkout,margin:markup,maxRatesPerHotel:8,timeout:12,roomMapping:true};
  const r=await provider("/hotels/rates",query);
  const mapped=Array.isArray(r.data)?r.data:[];
  // Mapping is optional and may omit unmapped properties. At most one extra read
