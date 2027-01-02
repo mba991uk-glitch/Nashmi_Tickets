@@ -7,6 +7,7 @@ import {hash,seal,unseal} from "../security/session";
 import {AppError} from "../errors";
 import {config} from "@/config/env";
 import {mailboxRequest} from "./mailbox";
+import {linkInboundNuiteeReply} from "../booking/service-requests";
 export const mailboxes=["support@nashmitickets.com","booking@nashmitickets.com","info@nashmitickets.com"] as const;
 export const statuses=["OPEN","WAITING","CLOSED"] as const;
 const sourceId=z.string().regex(/^\d{13}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
@@ -56,6 +57,9 @@ export async function importMail(value:unknown){
   ON CONFLICT DO NOTHING RETURNING ticket_id
  ) UPDATE support_tickets SET status='OPEN',updated_at=GREATEST(updated_at,${receivedAt.toISOString()}::timestamptz)
  WHERE id IN (SELECT ticket_id FROM incoming) AND id NOT IN (SELECT id FROM chosen)`);
+ // Link a Nuitee servicing reply to its service request by subject reference.
+ // Sender must be Nuitee, or the trial mailbox for a request actually sent to it; inbox page unchanged.
+ await linkInboundNuiteeReply(ticketId,sender,subject,(raw.text||"").slice(0,maxBody)).catch(()=>console.warn("nuitee_reply_link_failed"));
  return ticketId;
 }
 const pageResult=z.object({messages:z.array(z.object({id:sourceId})),cursor:z.string().nullable()});

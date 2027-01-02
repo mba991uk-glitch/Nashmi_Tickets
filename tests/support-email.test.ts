@@ -11,7 +11,7 @@ vi.mock("@/config/env",()=>({config:()=>({RESEND_API_KEY:"test",SESSION_SECRET:"
 import {importMail,listSupport,supportDetail,queueReply,attemptReply,setSupportStatus,syncSupportInbox,supportAttachment} from "../src/server/support/service";
 import {withMailbox} from "../src/server/support/mailbox";
 let pg:PGlite;
-beforeAll(async()=>{pg=new PGlite();await pg.exec("CREATE ROLE nashmi_runtime");await pg.exec(readFileSync("migrations/0015_support_email.sql","utf8"));mock.db=drizzle(pg,{schema})},30000);
+beforeAll(async()=>{pg=new PGlite();await pg.exec("CREATE ROLE nashmi_runtime");for(const m of ["0001_init","0009_booking_service_requests","0015_support_email","0016_customer_service_workflow"])await pg.exec(readFileSync("migrations/"+m+".sql","utf8"));mock.db=drizzle(pg,{schema})},30000);
 beforeEach(async()=>{await pg.exec("TRUNCATE support_messages,support_tickets,support_sync_state");vi.unstubAllGlobals()});
 afterAll(async()=>{vi.unstubAllGlobals();await pg.close()});
 function mail(over:Record<string,unknown>={}){return {id:Date.now()+"-"+randomUUID(),from:"customer@example.test",to:"support@nashmitickets.com",receivedAt:new Date().toISOString(),headerFrom:{address:"customer@example.test"},subject:"Need assistance",text:"Private booking issue",html:"<p>Private booking issue</p>",messageId:"<"+randomUUID()+"@example.test>",attachments:[{index:0,filename:"test.txt",mimeType:"text/plain",size:3}],...over}}

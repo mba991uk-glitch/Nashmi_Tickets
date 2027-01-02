@@ -17,11 +17,15 @@ describe("travel management centre",()=>{
   expect(eligibleCategories({...flight,kind:"hotels"})).not.toContain("baggage");
   expect(eligibleCategories({...flight,status:"CANCELLED"})).toContain("refund");
  });
- it("requires a review before completion and disallows changes to completed requests",()=>{
-  expect(allowedStatusChange("NEW","COMPLETED")).toBe(false);
-  expect(allowedStatusChange("NEW","IN_PROGRESS")).toBe(true);
-  expect(allowedStatusChange("IN_PROGRESS","WAITING_PROVIDER")).toBe(true);
-  expect(allowedStatusChange("WAITING_PROVIDER","COMPLETED")).toBe(true);
-  expect(allowedStatusChange("COMPLETED","IN_PROGRESS")).toBe(false);
+ it("follows the seven-box workflow and never skips Nuitee or payment",()=>{
+  expect(allowedStatusChange("NEW","CLOSED")).toBe(true);
+  expect(allowedStatusChange("NEW","AT_CUSTOMER")).toBe(false);
+  expect(allowedStatusChange("NEW","AT_NUITEE")).toBe(true);
+  expect(allowedStatusChange("AT_NUITEE","NUITEE_REPLIED")).toBe(true);
+  expect(allowedStatusChange("NUITEE_REPLIED","AT_CUSTOMER")).toBe(true);
+  expect(allowedStatusChange("AT_CUSTOMER","PAID_EXECUTE")).toBe(true);
+  expect(allowedStatusChange("PAID_EXECUTE","CLOSED")).toBe(true);
+  expect(allowedStatusChange("CLOSED","NEW")).toBe(false);
+  expect(allowedStatusChange("REJECTED","NEW")).toBe(true);
  });
 });

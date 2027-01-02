@@ -4,8 +4,8 @@ import {financeEvidence,saveFinanceEvidence} from "./finance-evidence";
 import {financeEvidenceSchema,dateWindow} from "./finance-model";
 import {providerCommission} from "./provider-commission";
 import {operationsCenter} from "./operations-center";
-import {adminServiceQueue,adminServiceDetail,updateServiceRequest,updateServiceRequestSchema} from "../booking/service-requests";
-import {requestStatuses} from "@/shared/booking-center";
+import {adminServiceBoxes,adminServiceQueue,adminServiceDetail,serviceCommand,serviceCommandSchema,unmatchedNuiteeReplies,updateServiceRequest,updateServiceRequestSchema} from "../booking/service-requests";
+import {serviceBoxKeys} from "@/shared/service-workflow";
 import {z} from "zod";
 import {eq} from "drizzle-orm";
 import {db} from "@/database/db";
@@ -40,7 +40,9 @@ export async function adminRoute(req:Request,path:string,owner:string){
  }
  if(path==="admin/me"&&m==="GET")return ok({...actor,permissions:permissions(actor.role),environment:config().sandbox?"sandbox":"production"});
  if(path==="admin/dashboard"&&m==="GET"){need("overview");const d=await overview();return ok({...d,recent:can(actor.role,"bookings")?d.recent:[]})}
- if(path==="admin/service-requests"&&m==="GET"){need("operations");return ok(await adminServiceQueue(page(),parse(z.enum(requestStatuses).optional(),q.get("status")??undefined)))}
+ if(path==="admin/service-boxes"&&m==="GET"){need("operations");return ok({boxes:await adminServiceBoxes(),unmatched:await unmatchedNuiteeReplies()})}
+ if(path==="admin/service-requests"&&m==="GET"){need("operations");return ok(await adminServiceQueue(page(),parse(z.enum(serviceBoxKeys).default("new"),q.get("box")??undefined)))}
+ if(path==="admin/service-command"&&m==="POST"){need("operations");await limit("admin-service-command:"+actor.id,20,60);const b=parse(serviceCommandSchema,await body(req));const result=await serviceCommand(b,actor.id);await audit(actor.id,"service.command."+b.action,b.id,{version:result.version,status:result.status});return ok(result)}
  if(path==="admin/service-request"&&m==="GET"){need("operations");const requestId=parse(id,q.get("id"));const result=await adminServiceDetail(requestId);await audit(actor.id,"service.viewed",requestId);return ok(result)}
  if(path==="admin/service-request"&&m==="POST"){need("operations");await limit("admin-service:"+actor.id,20,60);const b=parse(updateServiceRequestSchema,await body(req));const result=await updateServiceRequest(b,actor.id);await audit(actor.id,"service.updated",b.id,{status:b.status,version:result.version});return ok(result)}
  if(path==="admin/bookings"&&m==="GET"){need("bookings");return ok(await listAdminBookings(query()))}
