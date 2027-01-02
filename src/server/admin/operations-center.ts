@@ -9,7 +9,7 @@ export async function operationsCenter(){
  (SELECT count(*)::int FROM bookings WHERE payment_status='REFUND_PENDING') AS refund_pending,
  (SELECT count(*)::int FROM email_events WHERE status IN ('NEEDS_RETRY','DELIVERY_REVIEW','SENDING')) AS email_attention,
  (SELECT count(*)::int FROM booking_document_jobs WHERE status IN ('DOCUMENT_REVIEW','WAITING','RUNNING')) AS document_attention,
- (SELECT count(*)::int FROM booking_service_requests WHERE status<>'COMPLETED') AS service_requests,
+ (SELECT count(*)::int FROM booking_service_requests WHERE status NOT IN ('CLOSED','REJECTED')) AS service_requests,
  (SELECT count(*)::int FROM bookings WHERE EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(summary->'providerUpdates'->'notices')='array' THEN summary->'providerUpdates'->'notices' ELSE '[]'::jsonb END) n WHERE n->>'review'='true')) AS provider_review`);
  const usage=await d.execute(sql`SELECT operation,sum(requests)::int AS requests,sum(failures)::int AS failures,sum(transport_failures)::int AS transport_failures,sum(rate_limited)::int AS rate_limited,round(sum(latency_ms)::numeric/nullif(sum(requests),0))::int AS avg_ms,max(last_at) AS last_at FROM provider_usage_daily WHERE day>=(now() AT TIME ZONE 'UTC')::date-6 GROUP BY operation ORDER BY requests DESC`);
  const last=await d.execute(sql`SELECT operation,last_status,last_at FROM provider_usage_daily ORDER BY last_at DESC LIMIT 1`);

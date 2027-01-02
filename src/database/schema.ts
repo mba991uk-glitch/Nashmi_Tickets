@@ -32,12 +32,18 @@ export const bookingServiceRequests=pgTable("booking_service_requests",{
  id:uuid("id").primaryKey(),bookingId:uuid("booking_id").notNull().references(()=>bookings.id),
  category:text("category").notNull(),status:text("status").notNull().default("NEW"),
  encryptedMessage:text("encrypted_message").notNull(),encryptedHistory:text("encrypted_history").notNull(),
+ unread:boolean("unread").notNull().default(true),encryptedWorkflow:text("encrypted_workflow"),
  version:integer("version").notNull().default(1),createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull(),updatedAt:timestamp("updated_at",{withTimezone:true}).defaultNow().notNull()
-},t=>[index("booking_service_requests_booking_idx").on(t.bookingId,t.createdAt),index("booking_service_requests_queue_idx").on(t.status,t.updatedAt),uniqueIndex("booking_service_requests_active_idx").on(t.bookingId,t.category).where(sql`${t.status} <> 'COMPLETED'`)]);
+},t=>[index("booking_service_requests_booking_idx").on(t.bookingId,t.createdAt),index("booking_service_requests_queue_idx").on(t.status,t.updatedAt),index("booking_service_requests_box_idx").on(t.status,t.unread,t.updatedAt),uniqueIndex("booking_service_requests_active_idx").on(t.bookingId,t.category).where(sql`${t.status} NOT IN ('CLOSED','REJECTED')`)]);
+export const serviceRequestEvents=pgTable("service_request_events",{
+ id:uuid("id").primaryKey(),requestId:uuid("request_id").notNull().references(()=>bookingServiceRequests.id),
+ kind:text("kind").notNull(),dedupeKey:text("dedupe_key").notNull().unique(),unread:boolean("unread").notNull().default(true),
+ encryptedPayload:text("encrypted_payload").notNull(),createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
+},t=>[index("service_request_events_box_idx").on(t.kind,t.unread,t.createdAt)]);
 
 export const bookingDocumentJobs=pgTable("booking_document_jobs",{key:text("key").primaryKey(),bookingId:uuid("booking_id").notNull().references(()=>bookings.id),kind:text("kind").notNull(),status:text("status").notNull().default("WAITING"),attempts:integer("attempts").notNull().default(0),nextAttemptAt:timestamp("next_attempt_at",{withTimezone:true}).notNull().defaultNow(),createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()});
 export const supportTickets=pgTable("support_tickets",{
- id:uuid("id").primaryKey(),mailbox:text("mailbox").notNull(),senderHash:text("sender_hash").notNull(),encryptedContact:text("encrypted_contact").notNull(),status:text("status").notNull().default("OPEN"),createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull(),updatedAt:timestamp("updated_at",{withTimezone:true}).defaultNow().notNull()
+ id:uuid("id").primaryKey(),mailbox:text("mailbox").notNull(),senderHash:text("sender_hash").notNull(),encryptedContact:text("encrypted_contact").notNull(),status:text("status").notNull().default("OPEN"),serviceRequestId:uuid("service_request_id").references(()=>bookingServiceRequests.id),createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull(),updatedAt:timestamp("updated_at",{withTimezone:true}).defaultNow().notNull()
 });
 export const supportMessages=pgTable("support_messages",{
  id:uuid("id").primaryKey(),ticketId:uuid("ticket_id").notNull().references(()=>supportTickets.id),direction:text("direction").notNull(),inboundId:text("inbound_id").unique(),messageHash:text("message_hash"),encryptedPayload:text("encrypted_payload").notNull(),status:text("status").notNull(),providerMessageId:text("provider_message_id"),leaseToken:text("lease_token"),firstAttemptAt:timestamp("first_attempt_at",{withTimezone:true}),nextAttemptAt:timestamp("next_attempt_at",{withTimezone:true}),attemptCount:integer("attempt_count").notNull().default(0),createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()

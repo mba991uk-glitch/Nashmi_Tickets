@@ -23,6 +23,15 @@ export async function sendEmail(to:string,subject:string,text:string,idempotency
  const c=config();if(!c.EMAIL_FROM)throw new AppError("EMAIL_UNAVAILABLE",503);
  await submit({from:c.EMAIL_FROM,to:[to],subject,text},idempotencyKey);
 }
+/** Servicing mail is sent from the support mailbox so Nuitee's reply returns to the inbox. */
+export async function sendSupportEmail(to:string,subject:string,text:string,idempotencyKey:string){
+ const c=config();const from=c.SUPPORT_EMAIL;
+ const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+(c.RESEND_API_KEY??""),"Content-Type":"application/json","Idempotency-Key":idempotencyKey},body:JSON.stringify({from:"Nashmi Tickets <"+from+">",to:[to],reply_to:from,subject,text}),signal:AbortSignal.timeout(10000)});
+ if(!c.RESEND_API_KEY||!r.ok)throw new AppError("EMAIL_UNAVAILABLE",503);
+ const result=await r.json().catch(()=>null);
+ if(typeof result?.id!=="string"||!result.id)throw new AppError("EMAIL_UNAVAILABLE",503);
+ return result.id as string;
+}
 export async function bookingNotification(b:ReceiptBooking,d:ReceiptDetails,kind:NotificationKind){
  if(kind==="pending"){
   if(b.paymentStatus!=="VERIFYING"||!["BOOKING_PENDING","CONFIRMED"].includes(b.status)||!b.reference)return false;
