@@ -322,9 +322,9 @@ body:has(.jet-filter[open]){overflow:hidden}
 .nt-install-help p+p{margin-top:5px}
 
 /* Hotel phase 04 — use the existing travel identity and responsive layout. */
-.hotel-search-options,.hotel-filter-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.hotel-search-options label,.hotel-filter-fields label{min-width:0;display:grid;gap:7px}
-.hotel-search-options input,.hotel-search-options select,.hotel-filter-fields select{width:100%;min-width:0;max-width:100%;font:inherit;color:inherit;background:var(--field,var(--surface,#fff));border:1px solid var(--line,#d4dce4);border-radius:10px;padding:12px}
+.hotel-filter-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hotel-filter-fields label{min-width:0;display:grid;gap:7px}
+.hotel-filter-fields select{width:100%;min-width:0;max-width:100%;font:inherit;color:inherit;background:var(--field,var(--surface,#fff));border:1px solid var(--line,#d4dce4);border-radius:10px;padding:12px}
 .hotel-occupancy-summary,.hotel-arrival-times,.hotel-room-facts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .hotel-occupancy-summary span,.hotel-room-facts span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#d4dce4);padding:7px 10px;border-radius:8px;font-size:.85rem;overflow-wrap:anywhere}
 .hotel-pagination{margin:24px auto;text-align:center;display:grid;gap:12px}
@@ -341,7 +341,7 @@ body:has(.jet-filter[open]){overflow:hidden}
 .hotel-map-link{display:inline-flex!important;align-items:center;gap:8px;margin-block:10px;max-width:100%;white-space:normal}
 .hotel-arrival-times{padding:12px;justify-content:space-between;font-size:.88rem}
 .hotel-invoice-action{display:grid;justify-items:start;gap:8px;margin-block:12px}
-@media(max-width:480px){.hotel-search-options,.hotel-filter-fields{grid-template-columns:1fr}.hotel-room-photos{grid-template-columns:1fr}.hotel-pagination button{font-size:.85rem}}
+@media(max-width:480px){.hotel-filter-fields{grid-template-columns:1fr}.hotel-room-photos{grid-template-columns:1fr}.hotel-pagination button{font-size:.85rem}}
 .booking-document-list{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;margin-block:8px}
 .booking-document-list .hotel-invoice-action{margin-block:0;max-width:100%}
 .booking-document-list button{white-space:normal;text-align:start}

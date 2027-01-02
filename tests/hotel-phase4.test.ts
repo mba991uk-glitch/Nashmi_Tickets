@@ -32,6 +32,16 @@ describe("hotel phase 4",()=>{
   expect(upstream.mock.calls[1][1]).toMatchObject({roomMapping:true,guestNationality:"DE",occupancies:[{adults:2,children:[9]},{adults:1,children:[3]}]});expect(upstream.mock.calls[2][1].hotelIds).not.toContain("h1");
   expect((await readOffer(result.offers[1].token,"owner")).providerOfferId).toBe("offer2");await expect(readOffer(result.offers[1].token,"other")).rejects.toThrow("OFFER_UNAVAILABLE");
  });
+ it("accepts simplified search with no hotel name or guest nationality and keeps the existing provider default",async()=>{
+  const {hotelName: _name,nationality: _nationality,...simplified}=input;
+  const parsed=hotelSearch.parse(simplified);
+  expect(parsed).not.toHaveProperty("hotelName");expect(parsed).not.toHaveProperty("nationality");
+  upstream.mockResolvedValueOnce({data:[{id:"h1",name:"One"}]}).mockResolvedValueOnce({data:[]}).mockResolvedValueOnce({data:[]});
+  await search(parsed,"owner");
+  const url=new URL(upstream.mock.calls[0][0],"https://provider.test");
+  expect(url.searchParams.has("hotelName")).toBe(false);
+  expect(upstream.mock.calls[1][1]).toMatchObject({guestNationality:"JO",occupancies:[{adults:2,children:[9]},{adults:1,children:[3]}]});
+ });
  it("does not mistake no availability for an integration failure",async()=>{upstream.mockResolvedValueOnce({data:[{id:"h1",name:"One"}]}).mockResolvedValueOnce({data:[]}).mockResolvedValueOnce({data:[]});const r=await search(input,"owner");expect(r.offers).toEqual([]);expect(r.hotelPage?.hasMore).toBe(false)});
 });
 describe("official hotel invoice",()=>{

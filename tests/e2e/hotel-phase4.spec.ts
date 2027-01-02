@@ -19,11 +19,12 @@ for(const lang of ["ar","en"])test(`Hotel discovery and official invoice ${lang}
   return route.fulfill({status:503,json:{error:"UNAVAILABLE"}});
  });
  await page.goto("/hotels");
- await page.getByLabel(t("اسم الفندق (اختياري)","Hotel name (optional)")).fill("Grand");
- await page.getByLabel(t("جنسية النزيل","Guest nationality")).selectOption("DE");
+ await expect(page.getByText(t("اسم الفندق (اختياري)","Hotel name (optional)"),{exact:true})).toHaveCount(0);
+ await expect(page.getByText(t("جنسية النزيل","Guest nationality"),{exact:true})).toHaveCount(0);
  await page.getByRole("button",{name:t("ابحث عن الفنادق","Search hotels"),exact:true}).click();
  await expect(page.locator(".jet-stay")).toHaveCount(2);
- expect(requests[0]).toMatchObject({hotelName:"Grand",nationality:"DE"});
+ expect(requests[0]).toMatchObject({kind:"hotels",country:"TR",city:"Istanbul",adults:1,rooms:1});
+ expect(requests[0]).not.toHaveProperty("hotelName");expect(requests[0]).not.toHaveProperty("nationality");
  await page.getByRole("button",{name:t("الأعلى تقييمًا","Top rated")}).click();
  await expect(page.locator(".jet-stay").first()).toContainText("Grand Hotel");
  await page.getByRole("button",{name:t("تصفية","Filter"),exact:true}).click();
