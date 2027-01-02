@@ -37,3 +37,14 @@ it("blocks a stale issuance flag even when a timestamp exists",async()=>{
  }
  expect(mock.deliver.mock.calls.map(c=>c[2])).not.toContain("refund-issued");
 });
+
+
+it("communicates the confirmed sandbox outcome and platform fee without pretending funds were transferred",async()=>{
+ const booked={amount:136.38,currency:"USD"},capture={amount:127.46,currency:"USD"};
+ const result=cancellationOutcome({status:"CANCELLED_WITH_CHARGES",paymentStatus:"completed",payment:capture,cancellation:{refund_amount:15.92,cancellation_fee:111.54,currency:"USD",destination:"original_payment"}},booked,initialDetails(null),"flights",new Date().toISOString(),7);
+ await notifyCancellation({...row,price:"136.38",cancellationDetails:{...result.details,sandbox:true}});
+ const sent=mock.deliver.mock.calls.map(c=>c[3]);
+ expect(sent.some(m=>m.text.includes("Platform fee: 8.92 USD"))).toBe(true);
+ expect(sent.some(m=>m.subject.includes("Refund outcome confirmed")&&m.text.includes("not a real transfer"))).toBe(true);
+ expect(mock.deliver.mock.calls.map(c=>c[2])).not.toContain("refund-issued");
+});

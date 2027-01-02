@@ -35,7 +35,7 @@ async function readQuote(b:Row):Promise<Quote>{
    const x=Array.isArray(response)&&response.length===1?response[0]:null;
    console.warn("flight_quote_unavailable",JSON.stringify({
     count:Array.isArray(response)?response.length:null,
-    confidenceValid:["confirmed","estimated"].includes(x?.confidence),
+    confidenceValid:["confirmed","estimated","heuristic"].includes(x?.confidence),
     expiryValid:Number.isFinite(Date.parse(x?.expiresAt))&&Date.parse(x?.expiresAt)>Date.now(),
     refundAmountPresent:typeof x?.refund?.display?.amount==="number",
     refundCurrencyMatches:x?.refund?.display?.currency===b.currency,
@@ -69,7 +69,7 @@ async function saveOutcome(b:Row,raw:any,source:RefundObservation["source"]="pro
  const stored=(b.summary as OfferSummary).financials;
  const result=cancellationOutcome(raw,paid(b),{...old,financials:old.financials??old.quote?.financials??stored},b.kind,new Date().toISOString(),b.kind==="flights"?Number(b.markup):undefined);
  const paymentStatus=result.paymentStatus??b.paymentStatus;
- const details=recordRefundObservation(result.details,result.status,paymentStatus,source,result.details.checkedAt??new Date().toISOString());
+ const details=recordRefundObservation(b.kind==="flights"?{...result.details,sandbox:old.sandbox??config().sandbox}:result.details,result.status,paymentStatus,source,result.details.checkedAt??new Date().toISOString());
  const firstHour=b.kind==="flights"&&result.details.confirmedAt&&Date.now()-Date.parse(result.details.confirmedAt)<3600000;
  const next=result.status==="CANCEL_PENDING"?120000:firstHour?5*60000:30*60000;
  const [updated]=await db().update(bookings).set({status:result.status,paymentStatus,cancellationDetails:details,refund:result.details.final?.refund?String(result.details.final.refund.amount):null,refundCurrency:result.details.final?.refund?.currency??null,cancellationCheckAt:new Date(Date.now()+next),updatedAt:new Date()}).where(and(eq(bookings.id,b.id),eq(bookings.status,b.status),eq(bookings.paymentStatus,b.paymentStatus),b.cancellationCheckAt?eq(bookings.cancellationCheckAt,b.cancellationCheckAt):isNull(bookings.cancellationCheckAt))).returning();
@@ -99,7 +99,7 @@ export async function requestCancellation(b:Row,token:string){
  }
 }
 export async function reconcileCancellation(b:Row,providerEvent=false){
- if(!b.providerId||!["CANCEL_PENDING","CANCELLED"].includes(b.status)||(b.paymentStatus==="REFUND_ISSUED"&&!!b.cancellationDetails&&verifiedTransfer(b.cancellationDetails)||b.paymentStatus==="NO_REFUND"&&!providerEvent))return b;
+ if(!b.providerId||!["CANCEL_PENDING","CANCELLED"].includes(b.status)||(b.paymentStatus==="REFUND_ISSUED"&&!!b.cancellationDetails&&verifiedTransfer(b.cancellationDetails)&&!providerEvent||b.paymentStatus==="NO_REFUND"&&!providerEvent))return b;
  const lease=new Date(Date.now()+90000);
  // A verified cancellation event may bring a corrected amount before the next scheduled read.
  // Only bypass a future scheduled check for cancelled rows, never an in-flight read/write lease.
