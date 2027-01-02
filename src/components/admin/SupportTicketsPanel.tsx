@@ -4,7 +4,7 @@ import {ArrowLeft,Mail,Paperclip,RefreshCw,Send} from "lucide-react";
 import {api} from "../api";
 import {usePreferences} from "../Preferences";
 import {DateText,Empty,Field,Notice,Pagination,Panel,Pending,useLoad} from "./ui";
-type Ticket={id:string;email:string|null;subject:string;mailbox:string;status:"OPEN"|"WAITING"|"CLOSED";updatedAt:string};
+type Ticket={id:string;unread:boolean;email:string|null;subject:string;mailbox:string;status:"OPEN"|"WAITING"|"CLOSED";updatedAt:string};
 type Attachment={index:number;filename:string|null;size:number;mimeType:string};
 type Message={id:string;direction:"IN"|"OUT";status:string;createdAt:string;from:string|null;to:string|null;subject:string;text:string;attachments:Attachment[];truncated?:boolean;parseError?:boolean;hasOriginal:boolean};
 type Detail=Ticket&{messages:Message[];page:number;pageSize:number;total:number};
@@ -19,7 +19,7 @@ export function SupportTicketsPanel(){
  return <Panel title={t("تذاكر البريد الوارد","Email support tickets")} action={<button className="ad-btn small" onClick={sync} disabled={busy}><RefreshCw size={16}/>{t("مزامنة البريد","Sync mail")}</button>}>
  <div className="ad-support-filters"><Field label={t("الحالة","Status")}><select value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="">{t("الكل","All")}</option>{["OPEN","WAITING","CLOSED"].map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select></Field><Field label={t("البريد","Mailbox")}><select value={mailbox} onChange={e=>{setMailbox(e.target.value);setPage(1)}}><option value="">{t("الكل","All")}</option>{["support","booking","info"].map(s=><option key={s} value={s+"@nashmitickets.com"}>{s}@nashmitickets.com</option>)}</select></Field></div>
  {error&&<Notice error={error}/>}
- {list.error?<Notice error={list.error}/>:list.loading&&!list.data?<Pending/>:!list.data?.rows.length?<Empty/>:<><div className="ad-support-list">{list.data.rows.map(r=><button type="button" className="ad-support-row" key={r.id} onClick={()=>setSelected(r.id)}><Mail size={21}/><span><b>{r.subject}</b><small dir="ltr">{r.email??"—"}</small><small dir="ltr">{r.mailbox}</small></span><span className="ad-support-state"><b className={"ad-chip "+(r.status==="CLOSED"?"green":"amber")}>{statusLabel(r.status)}</b><small><DateText date={r.updatedAt}/></small></span></button>)}</div><Pagination page={page} total={list.data.total} pageSize={list.data.pageSize} onPage={setPage}/></>}
+ {list.error?<Notice error={list.error}/>:list.loading&&!list.data?<Pending/>:!list.data?.rows.length?<Empty/>:<><div className="ad-support-list">{list.data.rows.map(r=><button type="button" className={"ad-support-row"+(r.unread?" unread":"")} key={r.id} onClick={()=>setSelected(r.id)}><Mail size={21}/><span><b>{r.subject}{r.unread&&<span className="ad-support-unread">{t("جديد","New")}</span>}</b><small dir="ltr">{r.email??"—"}</small><small dir="ltr">{r.mailbox}</small></span><span className="ad-support-state"><b className={"ad-chip "+(r.status==="CLOSED"?"green":"amber")}>{statusLabel(r.status)}</b><small><DateText date={r.updatedAt}/></small></span></button>)}</div><Pagination page={page} total={list.data.total} pageSize={list.data.pageSize} onPage={setPage}/></>}
  </Panel>
 }
 function TicketView({id,close}:{id:string;close:()=>void}){

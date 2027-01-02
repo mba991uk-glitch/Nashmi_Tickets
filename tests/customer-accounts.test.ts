@@ -19,7 +19,7 @@ import {pruneExpiredRecords} from "../src/server/maintenance";
 import {ownedBooking,listBookings,refresh,cancelQuote,finalize,paymentSession,publicBooking} from "../src/server/booking/service";
 import {GET,POST} from "../src/app/api/[...path]/route";
 let client:PGlite;
-beforeAll(async()=>{client=new PGlite();await client.exec("CREATE ROLE nashmi_runtime");for(const name of ["0001_init","0002_admin","0003_calendar","0004_cancellations","0005_customer_accounts","0006_customer_runtime_permissions","0007_customer_signup_link","0008_customer_profile","0009_booking_service_requests","0015_support_email","0016_customer_service_workflow"])await client.exec(readFileSync("migrations/"+name+".sql","utf8"));mock.db=drizzle(client,{schema})},30000);
+beforeAll(async()=>{client=new PGlite();await client.exec("CREATE ROLE nashmi_runtime");for(const name of ["0001_init","0002_admin","0003_calendar","0004_cancellations","0005_customer_accounts","0006_customer_runtime_permissions","0007_customer_signup_link","0008_customer_profile","0009_booking_service_requests","0015_support_email","0016_customer_service_workflow","0017_support_unread"])await client.exec(readFileSync("migrations/"+name+".sql","utf8"));mock.db=drizzle(client,{schema})},30000);
 afterAll(async()=>client.close());
 beforeEach(async()=>{mock.cookies.clear();mock.send.mockClear();mock.provider.mockClear();await mock.db.delete(schema.rateLimits)});
 const pwd="A safe long test password 1!",newPwd="A different long password 2!";
@@ -103,13 +103,16 @@ describe("customer account isolation",()=>{
    mock.cookies.set("nt_admin",sign(JSON.stringify({owner,id:staffId,version:1,expires:Date.now()+60000})));return staffId
   }
   await staff("viewer");
+  expect((await request("admin/unread-counts")).status).toBe(403);
   expect((await request("admin/service-requests")).status).toBe(403);
   expect((await request("admin/service-request?id="+draft.id)).status).toBe(403);
   const edit={id:draft.id,version:1,status:"AT_NUITEE",message:"We are reviewing the provider options."};
   expect((await request("admin/service-request",edit)).status).toBe(403);
   const actor=await staff("operations");
+  const counts=await request("admin/unread-counts");expect(counts.status).toBe(200);const before=await counts.json();expect(before.serviceRequests).toBeGreaterThan(0);expect(before.supportTickets).toBe(0);
   const queue=await request("admin/service-requests?box=new");expect(queue.status).toBe(200);expect((await queue.json()).rows.some((r:any)=>r.id===draft.id)).toBe(true);
   expect((await request("admin/service-request?id="+draft.id)).status).toBe(200);
+  expect(await (await request("admin/unread-counts")).json()).toMatchObject({serviceRequests:before.serviceRequests-1,supportTickets:0});
   expect((await request("admin/service-request",{...edit,status:"AT_CUSTOMER"})).status).toBe(400);
   const update=await request("admin/service-request",edit);expect(update.status).toBe(200);expect(await update.json()).toMatchObject({status:"AT_NUITEE",version:2});
   expect((await request("admin/service-request",edit)).status).toBe(409);

@@ -48,14 +48,14 @@ export async function importMail(value:unknown){
  const body=await seal({from:sender,to:mailbox,subject,text:(raw.text||raw.html.slice(0,maxBody).replace(/<[^<>]*>/g," ")).slice(0,maxBody),html:raw.html.slice(0,maxBody),messageId:validMessageId(raw.messageId),attachments:raw.attachments.map(a=>({...a,filename:a.filename?.slice(0,250)??null,mimeType:a.mimeType.slice(0,150)})),truncated:raw.text.length>maxBody||raw.html.length>maxBody,parseError:raw.parseError} satisfies Stored);
  // The whole insert/update is one atomic SQL statement. Only the successful new message may reopen its ticket.
  await d.execute(sql`WITH chosen AS (
-  INSERT INTO support_tickets(id,mailbox,sender_hash,encrypted_contact,created_at,updated_at)
-  VALUES(${ticketId}::uuid,${mailbox},${senderHash},${contact},${receivedAt.toISOString()}::timestamptz,${receivedAt.toISOString()}::timestamptz)
+  INSERT INTO support_tickets(id,mailbox,sender_hash,encrypted_contact,created_at,updated_at,unread,inbound_version)
+  VALUES(${ticketId}::uuid,${mailbox},${senderHash},${contact},${receivedAt.toISOString()}::timestamptz,${receivedAt.toISOString()}::timestamptz,true,1)
   ON CONFLICT(id) DO NOTHING RETURNING id
  ), incoming AS (
   INSERT INTO support_messages(id,ticket_id,direction,inbound_id,message_hash,encrypted_payload,status,created_at)
   VALUES(${messageId}::uuid,${ticketId}::uuid,'IN',${raw.id},${messageHash},${body},'RECEIVED',${receivedAt.toISOString()}::timestamptz)
   ON CONFLICT DO NOTHING RETURNING ticket_id
- ) UPDATE support_tickets SET status='OPEN',updated_at=GREATEST(updated_at,${receivedAt.toISOString()}::timestamptz)
+ ) UPDATE support_tickets SET status='OPEN',unread=true,inbound_version=inbound_version+1,updated_at=GREATEST(updated_at,${receivedAt.toISOString()}::timestamptz)
  WHERE id IN (SELECT ticket_id FROM incoming) AND id NOT IN (SELECT id FROM chosen)`);
  // Link a Nuitee servicing reply to its service request by subject reference.
  // Sender must be Nuitee, or the trial mailbox for a request actually sent to it; inbox page unchanged.
@@ -81,18 +81,21 @@ export async function syncSupportInbox(){
  if(all)await db().insert(syncState).values({id:"archive",cursor:page.cursor,updatedAt:new Date()}).onConflictDoUpdate({target:syncState.id,set:{cursor:page.cursor,updatedAt:new Date()}});
  return n;
 }
+export async function unreadSupportCount(){const [r]=await db().select({n:count()}).from(tickets).where(eq(tickets.unread,true));return r.n}
 export async function listSupport(page:number,status?:typeof statuses[number],mailbox?:typeof mailboxes[number]){
  const filter=and(status?eq(tickets.status,status):undefined,mailbox?eq(tickets.mailbox,mailbox):undefined),size=25,d=db();
  const [total]=await d.select({n:count()}).from(tickets).where(filter);
  const rows=await d.select().from(tickets).where(filter).orderBy(desc(tickets.updatedAt),desc(tickets.id)).limit(size).offset((page-1)*size);
- return {page,pageSize:size,total:total.n,rows:await Promise.all(rows.map(async ({encryptedContact,senderHash,...r})=>({...r,...await unseal<Contact>(encryptedContact)})))};
+ return {page,pageSize:size,total:total.n,rows:await Promise.all(rows.map(async ({encryptedContact,senderHash,inboundVersion,...r})=>({...r,...await unseal<Contact>(encryptedContact)})))};
 }
 async function ticket(id:string){const [r]=await db().select().from(tickets).where(eq(tickets.id,id));if(!r)throw new AppError("NOT_FOUND",404);return r}
 export async function supportDetail(id:string,page=1){
- const {encryptedContact,senderHash,...r}=await ticket(id),d=db(),size=50;
+ const {encryptedContact,senderHash,inboundVersion,...r}=await ticket(id),d=db(),size=50;
  const [total]=await d.select({n:count()}).from(messages).where(eq(messages.ticketId,id));
  const rows=await d.select().from(messages).where(eq(messages.ticketId,id)).orderBy(desc(messages.createdAt),desc(messages.id)).limit(size).offset((page-1)*size);
- return {...r,...await unseal<Contact>(encryptedContact),page,pageSize:size,total:total.n,messages:await Promise.all(rows.reverse().map(async row=>{const p=await unseal<Stored>(row.encryptedPayload);return {id:row.id,direction:row.direction,status:row.status,createdAt:row.createdAt,from:p.from,to:p.to,subject:p.subject,text:p.text,attachments:p.attachments??[],truncated:p.truncated,parseError:p.parseError,hasOriginal:!!row.inboundId}}))};
+ const detail={...r,...await unseal<Contact>(encryptedContact),page,pageSize:size,total:total.n,messages:await Promise.all(rows.reverse().map(async row=>{const p=await unseal<Stored>(row.encryptedPayload);return {id:row.id,direction:row.direction,status:row.status,createdAt:row.createdAt,from:p.from,to:p.to,subject:p.subject,text:p.text,attachments:p.attachments??[],truncated:p.truncated,parseError:p.parseError,hasOriginal:!!row.inboundId}}))};
+ if(page===1&&r.unread){const [marked]=await d.update(tickets).set({unread:false}).where(and(eq(tickets.id,id),eq(tickets.unread,true),eq(tickets.inboundVersion,inboundVersion))).returning({id:tickets.id});if(marked)detail.unread=false;}
+ return detail;
 }
 export async function supportAttachment(ticketId:string,messageId:string,index:number|null){
  const [row]=await db().select().from(messages).where(and(eq(messages.id,messageId),eq(messages.ticketId,ticketId),eq(messages.direction,"IN")));

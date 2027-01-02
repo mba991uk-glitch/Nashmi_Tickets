@@ -1,4 +1,4 @@
-import {listSupport,supportDetail,supportAttachment,queueReply,replySchema,setSupportStatus,statuses,mailboxes,syncSupportInbox} from "../support/service";
+import {listSupport,supportDetail,supportAttachment,queueReply,replySchema,setSupportStatus,statuses,mailboxes,syncSupportInbox,unreadSupportCount} from "../support/service";
 import {financeDashboard,financialEvidenceExport} from "./finance-report";
 import {financeEvidence,saveFinanceEvidence} from "./finance-evidence";
 import {financeEvidenceSchema,dateWindow} from "./finance-model";
@@ -40,6 +40,7 @@ export async function adminRoute(req:Request,path:string,owner:string){
  }
  if(path==="admin/me"&&m==="GET")return ok({...actor,permissions:permissions(actor.role),environment:config().sandbox?"sandbox":"production"});
  if(path==="admin/dashboard"&&m==="GET"){need("overview");const d=await overview();return ok({...d,recent:can(actor.role,"bookings")?d.recent:[]})}
+ if(path==="admin/unread-counts"&&m==="GET"){need("operations");await limit("admin-unread:"+actor.id,20,60);const [boxes,supportTickets]=await Promise.all([adminServiceBoxes(),unreadSupportCount()]);return ok({serviceRequests:boxes.reduce((sum,b)=>sum+b.unread,0),supportTickets})}
  if(path==="admin/service-boxes"&&m==="GET"){need("operations");return ok({boxes:await adminServiceBoxes(),unmatched:await unmatchedNuiteeReplies()})}
  if(path==="admin/service-requests"&&m==="GET"){need("operations");return ok(await adminServiceQueue(page(),parse(z.enum(serviceBoxKeys).default("new"),q.get("box")??undefined)))}
  if(path==="admin/service-command"&&m==="POST"){need("operations");await limit("admin-service-command:"+actor.id,20,60);const b=parse(serviceCommandSchema,await body(req));const result=await serviceCommand(b,actor.id);await audit(actor.id,"service.command."+b.action,b.id,{version:result.version,status:result.status});return ok(result)}

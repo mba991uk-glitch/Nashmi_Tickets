@@ -122,3 +122,36 @@ test("Admin Android: logged-in sidebar invokes the original browser prompt",asyn
   await expect(button).toHaveCount(0);
  }finally{await browser.close();}
 });
+
+test("Admin-only light/dark theme persists and mobile unread counters refresh",async()=>{
+ const browser=await chromium.launch(chromeOptions);
+ try{
+  const context=await browser.newContext({...devices["Pixel 7"],baseURL,serviceWorkers:"block"});
+  const page=await context.newPage();
+  let counts={serviceRequests:5,supportTickets:3};
+  await page.route("**/api/**",route=>route.fulfill({status:403,json:{error:"ACCESS_DENIED"}}));
+  await page.route("**/api/admin/me",route=>route.fulfill({json:{id:"test",name:"Test owner",role:"owner",environment:"sandbox",permissions:["overview","operations"]}}));
+  await page.route("**/api/admin/unread-counts",route=>route.fulfill({json:counts}));
+  await page.route("**/api/admin/service-boxes",route=>route.fulfill({json:{boxes:[{key:"new",label:["جديد / يحتاجك","New / needs you"],total:5,unread:5},{key:"at-nuitee",label:["عند نويتي","With Nuitee"],total:0,unread:0}],unmatched:[]}}));
+  await page.route("**/api/admin/service-requests?*",route=>route.fulfill({json:{box:"new",rows:[],page:1,total:0,pageSize:25}}));
+  await page.goto("/admin?tab=service-requests");
+  const root=page.locator(".ad-root");await expect(root).toHaveAttribute("data-admin-theme","light");
+  await expect(page.locator(".ad-menu-unread")).toHaveText("8");
+  await page.getByRole("button",{name:"الوضع الليلي"}).click();
+  await expect(root).toHaveAttribute("data-admin-theme","dark");
+  await expect(page.locator(".ad-panel")).toHaveCSS("background-color","rgb(24, 34, 53)");
+  await expect(page.locator(".ad-service-box.unread")).toHaveCSS("background-color","rgb(180, 35, 24)");
+  await expect(page.locator(".ad-service-box:not(.unread)")).toHaveCSS("background-color","rgb(24, 34, 53)");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
+  await page.getByRole("button",{name:"القائمة الإدارية"}).click();
+  await expect(page.locator(".ad-sidebar button").filter({hasText:"طلبات خدمة العملاء"}).locator(".ad-nav-unread")).toHaveText("5");
+  await expect(page.locator(".ad-sidebar button").filter({hasText:"تذاكر الدعم"}).locator(".ad-nav-unread")).toHaveText("3");
+  counts={serviceRequests:0,supportTickets:4};
+  await expect(page.locator(".ad-sidebar button").filter({hasText:"طلبات خدمة العملاء"}).locator(".ad-nav-unread")).toHaveCount(0,{timeout:15000});
+  await expect(page.locator(".ad-sidebar button").filter({hasText:"تذاكر الدعم"}).locator(".ad-nav-unread")).toHaveText("4");
+  await page.reload();await expect(root).toHaveAttribute("data-admin-theme","dark");
+  await page.getByRole("button",{name:"الوضع النهاري"}).click();await expect(root).toHaveAttribute("data-admin-theme","light");
+  await expect(page.locator(".ad-panel")).toHaveCSS("background-color","rgb(255, 255, 255)");
+  expect(await page.evaluate(()=>localStorage.getItem("nt_theme"))).toBeNull();
+ }finally{await browser.close()}
+});
