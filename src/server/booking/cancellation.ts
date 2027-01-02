@@ -90,7 +90,10 @@ export async function requestCancellation(b:Row,token:string){
  if(!claimed){const c=await current(b.id);if(["CANCEL_PENDING","CANCELLED"].includes(c.status))return {booking:c};throw new AppError("QUOTE_UNAVAILABLE",409)}
  await log(claimed);
  try{
-  const r=data(await provider(path(b)+(b.kind==="flights"?"/cancellations":""),undefined,b.kind==="flights"?{method:"POST"}:{method:"PUT",bookingHost:true}));
+  const response=await provider(path(b)+(b.kind==="flights"?"/cancellations":""),undefined,b.kind==="flights"?{method:"POST"}:{method:"PUT",bookingHost:true});
+  // 202 is not final; wait for a provider GET or webhook-triggered read.
+  if(b.kind==="flights"&&response.cancellationHttpStatus===202)return {booking:claimed};
+  const r=data(response);
   return {booking:await saveOutcome(claimed,r,"cancel_response")};
  }catch{
   // Ambiguous write: never retry a cancellation submission. Only GET reconciliation.

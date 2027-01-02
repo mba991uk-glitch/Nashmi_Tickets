@@ -8,7 +8,7 @@ import {config} from "@/config/env";
 import {AppError} from "../errors";
 import {reconcile} from "./service";
 import {reconcileCancellation,reconcileExternalCancellation} from "./cancellation";
-import {validMoney,destination} from "./cancellation-model";
+import {validProviderMoney,destination} from "./cancellation-model";
 const notices:Record<string,NoticeKind>={
  "flight.book.schedule_changed":"schedule_changed","flight.book.provider_notification":"provider_notification","flight.book.compensation":"flight_compensation",
  "booking.book_error":"hotel_book_error","booking.amendment":"hotel_amendment","booking.amendment.relocation":"hotel_relocation",
@@ -96,9 +96,9 @@ export async function cancellationWebhook(req:Request){
   // If a concurrent read held the lease, do not acknowledge a corrected amount until the
   // provider GET agrees (or a later webhook / cron can retry). An event alone never proves payment.
   if(event.event_name==="flight.book.cancelled"){
-   const reported=validMoney(r?.refund_amount??r?.amountRefunded,r?.currency,{amount:Number(b.price),currency:b.currency});
+   const reported=validProviderMoney(r?.refund_amount??r?.amountRefunded,r?.currency,{amount:Number(b.price),currency:b.currency});
    const actual=update.cancellationDetails?.final?.refund;
-   const penalty=validMoney(r?.cancellation_fee,r?.currency,{amount:Number(b.price),currency:b.currency});
+   const penalty=validProviderMoney(r?.cancellation_fee,r?.currency,{amount:Number(b.price),currency:b.currency});
    const actualPenalty=update.cancellationDetails?.final?.penalty,reportedDestination=typeof r?.destination==="string"?destination(r.destination):null;
    // Corrected outcomes can be sent again, even if a transfer was previously recorded.
    if(reported&&(!actual||actual.amount!==reported.amount||actual.currency!==reported.currency)||penalty&&(!actualPenalty||actualPenalty.amount!==penalty.amount||actualPenalty.currency!==penalty.currency)||reportedDestination&&reportedDestination!=="unknown"&&update.cancellationDetails?.final?.destination!==reportedDestination)throw new AppError("SERVICE_UNAVAILABLE",503);
