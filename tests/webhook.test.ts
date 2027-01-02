@@ -52,3 +52,15 @@ it("retries external cancellation until provider confirms it, then deduplicates"
  await expect(cancellationWebhook(req(event))).resolves.toEqual({ok:true});
  expect(mocks.external).toHaveBeenCalledTimes(2);expect(mocks.cancel).not.toHaveBeenCalled();
 });
+
+
+it("reconciles an issued flight if a documented cancellation correction arrives; no webhook alone updates money",async()=>{
+ const id=randomUUID();await mocks.db.insert(schema.bookings).values({id,owner:id,emailHash:id,offerKey:id,kind:"flights",status:"CANCELLED",paymentStatus:"REFUND_ISSUED",price:"100",currency:"JOD",markup:"0",providerId:id,summary:{}});
+ const event={...payload(id,"flight.book.cancelled"),response:JSON.stringify({bookingId:id,status:"CANCELLED_WITH_CHARGES",refund_amount:20,cancellation_fee:80,currency:"JOD",destination:"original_payment"})};
+ const refund={amount:20,currency:"JOD"};
+ mocks.cancel.mockResolvedValueOnce({cancellationDetails:{final:{refund,penalty:{amount:75,currency:"JOD"},destination:"original_payment"}}}).mockResolvedValueOnce({cancellationDetails:{final:{refund,penalty:{amount:80,currency:"JOD"},destination:"original_payment"}}});
+ await expect(cancellationWebhook(req(event))).rejects.toMatchObject({status:503});
+ expect(await cancellationWebhook(req(event))).toEqual({ok:true});
+ expect(mocks.cancel).toHaveBeenCalledTimes(2);
+ expect(mocks.cancel.mock.calls.every(c=>c[1]===true)).toBe(true);
+});

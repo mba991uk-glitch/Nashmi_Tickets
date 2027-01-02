@@ -18,12 +18,17 @@ export function refundBalance(booked:Money,refund:Money|null|undefined,penalty:M
  const currency=booked.currency,scale=10**decimals(currency);
  const units=(m:Money|null|undefined)=>m?.currency===currency&&Number.isFinite(m.amount)&&m.amount>=0&&Number.isSafeInteger(minor(m.amount,currency))?minor(m.amount,currency):null;
  const money=(n:number|null):Money|null=>n===null?null:{amount:n/scale,currency};
- const b=units(booked)!,c=units(financials?.captured),r=units(refund),p=units(penalty),basis=c??b;
+ const b=units(booked)!,c=units(financials?.captured),r=units(refund),p=units(penalty);
  // Only recognise a retained margin when the original booking percentage explains
  // the entire signed difference exactly in currency minor units. Never use today's settings.
- const retained=c!==null&&b>=c&&bookingMarkup!==undefined&&Number.isFinite(bookingMarkup)&&bookingMarkup>=0&&bookingMarkup<=50&&
+ const recognizedMargin=c!==null&&b>=c&&bookingMarkup!==undefined&&Number.isFinite(bookingMarkup)&&bookingMarkup>=0&&bookingMarkup<=50&&
   minor(markup(money(c)!,bookingMarkup).amount,currency)===b?b-c:0;
+ // Nuitée documents refund and penalty as selling-side amounts. A complete
+ // selling-side outcome can include the margin; never subtract it again.
+ const sellingSide=r!==null&&p!==null&&r+p===b;
+ const basis=sellingSide?b:c??b;
+ const retained=sellingSide?0:recognizedMargin;
  const gap=r===null?null:basis-r;
  const remainder=gap===null||p===null?null:gap-p;
- return {basis:money(basis)!,captured:c!==null?money(c):null,bookingDifference:c===null?null:money(Math.abs(b-c)),retainedMargin:money(retained),unexplainedBookingDifference:c===null?null:money(Math.abs(b-c-retained)),difference:gap!==null&&gap>=0?money(gap):null,unallocated:remainder!==null&&remainder>0?money(remainder):null,inconsistent:(gap!==null&&gap<0)||(remainder!==null&&remainder<0)};
+ return {basis:money(basis)!,captured:c!==null?money(c):null,bookingDifference:c===null?null:money(Math.abs(b-c)),retainedMargin:money(retained),platformFee:recognizedMargin>0&&r!==null&&p!==null&&c!==null&&r+p===c?money(recognizedMargin):null,unexplainedBookingDifference:c===null?null:money(Math.abs(b-c-recognizedMargin)),difference:gap!==null&&gap>=0?money(gap):null,unallocated:remainder!==null&&remainder>0?money(remainder):null,inconsistent:(gap!==null&&gap<0)||(remainder!==null&&remainder<0)};
 }
