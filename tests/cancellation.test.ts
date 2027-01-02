@@ -22,7 +22,7 @@ describe("cancellation quotes",()=>{
  it("cannot infer mixed hotel refund",()=>expect(hotelRefund(100,"USD",[{tag:"NRFN",rules:[]},{tag:"RFN",rules:[]}])).toBeNull());
  it("zero placeholder is not proof of no refund",()=>{const r=cancellationOutcome({booking:{status:"CANCELLED_WITH_CHARGES",cancellation:{refund_amount:0,cancellation_fee:0,currency:"JOD"}}},paid,initialDetails(null),"flights");expect(r.paymentStatus).toBe("REFUND_PENDING");expect(r.details.final?.refund).toBeNull();expect(r.details.refundOutcomeConfirmedAt).toBeNull()});
  it("confirmed amount is not settlement",()=>{const r=cancellationOutcome({status:"CANCELLED",refund_amount:80,cancellation_fee:20,currency:"JOD",destination:"original_payment"},paid,initialDetails(null),"flights");expect(r.paymentStatus).toBe("REFUND_PENDING");expect(r.details.final?.refund?.amount).toBe(80);expect(cancellationOutcome({status:"CANCELLED",refund_amount:0,cancellation_fee:0,currency:"JOD"},paid,r.details,"flights").details.final?.refund?.amount).toBe(80)});
- it("only final fee covering payment permits zero refund",()=>expect(cancellationOutcome({status:"CANCELLED",refund_amount:0,cancellation_fee:100,currency:"JOD"},paid,initialDetails(null),"flights").paymentStatus).toBe("NO_REFUND"));
+ it("accepts a final reported zero refund with an explicit positive fee",()=>expect(cancellationOutcome({status:"CANCELLED",refund_amount:0,cancellation_fee:100,currency:"JOD"},paid,initialDetails(null),"flights").paymentStatus).toBe("NO_REFUND"));
  it("pending provider status ignores provisional amounts",()=>expect(cancellationOutcome({status:"CONFIRMED",refund_amount:0,currency:"JOD"},paid,initialDetails(null),"flights").status).toBe("CANCEL_PENDING"));
 });
 let client:PGlite;
@@ -42,8 +42,8 @@ describe("supplier financial reconciliation",()=>{
   const f=readFlightFinancials(raw,"USD")!;
   expect(f).toEqual({captured:{amount:167.08,currency:"USD"},baggage:{amount:38.09,currency:"USD"},total:price});
   const result=cancellationOutcome(raw,price,initialDetails(null),"flights");
-  expect(result.paymentStatus).toBe("REFUND_REVIEW");
-  expect(result.details.attention).toBe("financial_discrepancy");
+  expect(result.paymentStatus).toBe("REFUND_PENDING");
+  expect(result.details.accountingReview).toBe(true);expect(result.details.refundOutcomeConfirmedAt).toBeTruthy();
   expect(result.details.financials).toEqual(f);
   expect(result.details.refundIssuedAt).toBeNull();
   const b=refundBalance(price,result.details.final?.refund,result.details.final?.penalty,f);
@@ -64,7 +64,7 @@ describe("supplier financial reconciliation",()=>{
  it("flags amounts that fail reconciliation and never claims money issued",()=>{
   const x={...raw.booking,cancellation:{...raw.booking.cancellation,refund_amount:100}};
   const r=cancellationOutcome({booking:x},price,initialDetails(null),"flights");
-  expect(r.paymentStatus).toBe("REFUND_REVIEW");expect(r.details.refundIssuedAt).toBeNull();
+  expect(r.paymentStatus).toBe("REFUND_PENDING");expect(r.details.accountingReview).toBe(true);expect(r.details.refundIssuedAt).toBeNull();
  });
 });
 
@@ -106,7 +106,7 @@ it("keeps the Sandbox quote intact and flags a one-cent discrepancy for review",
  expect(q?.eligibility).toBe("partial");
  expect(q?.penalty?.amount).toBe(112.88);
  const result=cancellationOutcome({status:"CANCELLED_WITH_CHARGES",refund_amount:16.12,cancellation_fee:112.88,currency:"USD",destination:"original_payment"},total,initialDetails(q),"flights");
- expect(result.paymentStatus).toBe("REFUND_REVIEW");
+ expect(result.paymentStatus).toBe("REFUND_PENDING");expect(result.details.accountingReview).toBe(true);
  expect(result.details.refundIssuedAt).toBeNull();
 });
 it("requires reported hotel refund, date, matching currency and positive amount",()=>{
@@ -259,14 +259,14 @@ describe("original booking margin reconciliation",()=>{
   expect(outcome.details.refundIssuedAt).toBeNull();
   const settled=cancellationOutcome({...raw,paymentStatus:"refunded",amountRefunded:19.43,refundedAt:"2027-01-01T23:30:00Z"},booked,outcome.details,"flights",now,percent);
   expect(settled.paymentStatus).toBe("REFUND_ISSUED");
-  expect(cancellationOutcome({...raw,cancellation:{...raw.cancellation,cancellation_fee:136}},booked,outcome.details,"flights",now,percent).paymentStatus).toBe("REFUND_REVIEW");
-  expect(cancellationOutcome(raw,money(booked.amount+0.01),outcome.details,"flights",now,percent).paymentStatus).toBe("REFUND_REVIEW");
+  expect(cancellationOutcome({...raw,cancellation:{...raw.cancellation,cancellation_fee:136}},booked,outcome.details,"flights",now,percent).details.accountingReview).toBe(true);
+  expect(cancellationOutcome(raw,money(booked.amount+0.01),outcome.details,"flights",now,percent).details.accountingReview).toBe(true);
  });
  it("reconciles AV5W5B without pretending the transfer occurred",()=>{
   const result=cancellationOutcome(raw,money(166.32),{...initialDetails(null,requested),attention:"financial_discrepancy"},"flights",now,7);
   expect(result.paymentStatus).toBe("REFUND_PENDING");expect(result.details.final?.refund?.amount).toBe(19.43);
   expect(result.details.transferred).toBeNull();expect(result.details.refundIssuedAt).toBeNull();
-  expect(cancellationOutcome(raw,money(166.32),result.details,"flights",now,15).paymentStatus).toBe("REFUND_REVIEW");
+  expect(cancellationOutcome(raw,money(166.32),result.details,"flights",now,15).details.accountingReview).toBe(true);
  });
  it("never counts an unexplained difference as a margin, even when captured is above the booking",()=>{
   for(const percent of [undefined,0,15,NaN])expect(refundBalance(money(166.32),money(19.43),money(136.01),{captured:net},percent).unexplainedBookingDifference?.amount).toBe(10.88);
@@ -335,5 +335,35 @@ describe("documented Nuitée flight cancellation outcome",()=>{
   expect(cancellationOutcome(raw,booked,issued.details,"flights",now,7).paymentStatus).toBe("REFUND_ISSUED");
   const correction=cancellationOutcome({...raw,cancellation:{...raw.cancellation,refund_amount:10,cancellation_fee:117.46}},booked,issued.details,"flights",now,7);
   expect(correction.paymentStatus).toBe("REFUND_REVIEW");expect(correction.details.final?.refund?.amount).toBe(10);expect(correction.details.refundIssuedAt).toBeNull();
+ });
+});
+
+
+describe("authoritative cancellation and independent accounting",()=>{
+ const money=(amount:number)=>({amount,currency:"USD"});
+ const raw={bookingId:"test",status:"CANCELLED_WITH_CHARGES",paymentStatus:"completed",payment:money(148.97),pricing:{currency:"USD",subtotal:136.38,totalAmount:157.88,baggageAmount:21.51,servicesAmount:21.51},cancellation:{refund_amount:15.92,cancellation_fee:111.54,currency:"USD",destination:"original_payment",refund_type:"partial"}};
+ it("preserves the actual SE5Q08 outcome despite ancillary and rounding differences",()=>{
+  const r=cancellationOutcome(raw,money(157.88),initialDetails(null),"flights",undefined,7);
+  expect(r.paymentStatus).toBe("REFUND_PENDING");expect(r.details.refundOutcomeConfirmedAt).toBeTruthy();
+  expect(r.details.final?.refund).toEqual(money(15.92));expect(r.details.final?.penalty).toEqual(money(111.54));
+  expect(r.details.accountingReview).toBe(true);expect(r.details.unitemizedDifference).toEqual(money(30.42));expect(r.details.originalServices?.baggage).toEqual(money(21.51));expect(r.details.platformFee).toBeNull();
+  expect(r.details.refundIssuedAt).toBeNull();
+ });
+ it("accepts provider-determined refund of seats and baggage without treating original service prices as retained",()=>{
+  const r=cancellationOutcome({...raw,pricing:{...raw.pricing,baggageAmount:10,seatsAmount:11.51},cancellation:{...raw.cancellation,refund_amount:157.88,cancellation_fee:0}},money(157.88),initialDetails(null),"flights",undefined,7);
+  expect(r.details.final?.refund).toEqual(money(157.88));expect(r.details.originalServices?.seats).toEqual(money(11.51));expect(r.details.unitemizedDifference).toBeNull();expect(r.details.platformFee).toBeNull();expect(r.details.refundOutcomeConfirmedAt).toBeTruthy();
+ });
+ it("preserves a final provider amount greater than the local total for internal review",()=>{
+  const r=cancellationOutcome({...raw,cancellation:{...raw.cancellation,refund_amount:160,cancellation_fee:0}},money(157.88),initialDetails(null),"flights",undefined,7);
+  expect(r.details.final?.refund).toEqual(money(160));expect(r.details.accountingReview).toBe(true);expect(r.details.refundOutcomeConfirmedAt).toBeTruthy();expect(r.details.refundIssuedAt).toBeNull();
+ });
+ it("accepts an explicit provider zero refund without requiring charges to equal the total",()=>{
+  const r=cancellationOutcome({...raw,cancellation:{...raw.cancellation,refund_amount:0,refund_type:"none"}},money(157.88),initialDetails(null),"flights",undefined,7);
+  expect(r.paymentStatus).toBe("NO_REFUND");expect(r.details.accountingReview).toBe(true);expect(r.details.refundOutcomeConfirmedAt).toBeTruthy();
+ });
+ it("does not finalize an HTTP 202 cancellation even with a provisional cancelled body",async()=>{
+  mock.provider.mockReset();mock.provider.mockImplementation(async(_path,_body,opts)=>opts?.method==="POST"?{cancellationHttpStatus:202,data:{status:"CANCELLED",refund_amount:80,cancellation_fee:20,currency:"JOD",destination:"original_payment"}}:{data:[quote()]});
+  const b=await booking(),q=await quoteCancellation(b),r=await requestCancellation(b,q.token);
+  expect(r.booking?.status).toBe("CANCEL_PENDING");expect(r.booking?.cancellationDetails?.refundOutcomeConfirmedAt).toBeFalsy();expect(mock.provider.mock.calls.filter(c=>c[2]?.method==="POST")).toHaveLength(1);
  });
 });
