@@ -1,3 +1,4 @@
+import {listSupport,supportDetail,supportAttachment,queueReply,replySchema,setSupportStatus,statuses,mailboxes,syncSupportInbox} from "../support/service";
 import {financeDashboard,financialEvidenceExport} from "./finance-report";
 import {financeEvidence,saveFinanceEvidence} from "./finance-evidence";
 import {financeEvidenceSchema,dateWindow} from "./finance-model";
@@ -66,6 +67,12 @@ export async function adminRoute(req:Request,path:string,owner:string){
  if(path==="admin/staff"&&m==="POST"){need("staff");await limit("admin-staff:"+actor.id,5,300);return ok(await createStaff(actor.id,parse(staffSchema,await body(req))))}
  if(path==="admin/staff-enabled"&&m==="POST"){need("staff");const b=parse(z.object({id,enabled:z.boolean()}),await body(req));return ok(await setStaffEnabled(actor.id,b.id,b.enabled))}
  if(path==="admin/audit"&&m==="GET"){need("audit");return ok(await listAudit(page()))}
+ if(path==="admin/support-tickets"&&m==="GET"){need("operations");return ok(await listSupport(page(),parse(z.enum(statuses).optional(),q.get("status")??undefined),parse(z.enum(mailboxes).optional(),q.get("mailbox")??undefined)))}
+ if(path==="admin/support-ticket"&&m==="GET"){need("operations");const ticketId=parse(id,q.get("id"));const result=await supportDetail(ticketId,page());await audit(actor.id,"support.viewed",ticketId);return ok(result)}
+ if(path==="admin/support-attachment"&&m==="GET"){need("operations");await limit("support-download:"+actor.id,40,60);const ticketId=parse(id,q.get("ticketId")),messageId=parse(id,q.get("messageId")),index=q.has("index")?parse(z.coerce.number().int().min(0).max(10000),q.get("index")):null;await audit(actor.id,"support.attachment",ticketId);return supportAttachment(ticketId,messageId,index)}
+ if(path==="admin/support-reply"&&m==="POST"){need("operations");await limit("support-reply:"+actor.id,15,60);const b=parse(replySchema,await body(req));const result=await queueReply(b);await audit(actor.id,"support.reply",b.ticketId,{messageId:result.id,status:result.status});return ok(result)}
+ if(path==="admin/support-status"&&m==="POST"){need("operations");const b=parse(z.object({id,status:z.enum(statuses)}).strict(),await body(req));await limit("support-status:"+actor.id,30,60);const result=await setSupportStatus(b.id,b.status);await audit(actor.id,"support.status",b.id,{status:b.status});return ok(result)}
+ if(path==="admin/support-sync"&&m==="POST"){need("operations");await limit("support-sync:"+actor.id,2,60);return ok({imported:await syncSupportInbox()})}
  if(path==="admin/email"&&m==="GET"){need("email");return ok(await listEmail(page()))}
  if(path==="admin/email-retry"&&m==="POST"){need("email");const b=parse(z.object({bookingId:id}),await body(req));await limit("admin-email:"+actor.id,5,60);return ok(await retryEmail(actor.id,b.bookingId))}
  if(path==="admin/reconcile"&&m==="POST"){need("operations");const b=parse(z.object({bookingId:id}),await body(req));await limit("admin-reconcile:"+actor.id,8,60);await audit(actor.id,"booking.reconcile",b.bookingId);return ok(await reconcile(await row(b.bookingId)))}
