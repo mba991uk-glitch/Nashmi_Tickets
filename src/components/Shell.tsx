@@ -7,7 +7,7 @@ import {pageLabel,type Page} from "@/translations";
 import {usePreferences} from "./Preferences";
 import {InstallApp} from "./InstallApp";
 import {useEffect,useRef,useState,useId,type ReactNode} from "react";
-export function Logo(){return <Link href="/" className="jet-brand" aria-label="Nashmi Tickets"><img width="38" height="38" src="/nashmi.svg" alt=""/><span dir="ltr">Nashmi<span> Tickets</span></span></Link>}
+export function Logo(){return <Link href="/" className="jet-brand" aria-label="Nashmi Tickets"><img width="38" height="38" src="/nashmi-mark.png" alt=""/><span dir="ltr">Nashmi<span> Tickets</span></span></Link>}
 const services=[["flights",Plane],["hotels",Hotel],["adventures",Compass]] as const;
 const dockItems=[["home",House],["flights",Plane],["hotels",Hotel],["my-bookings",Tickets]] as const;
 function FooterGroup({title,icon:Icon,links,lang}:{title:string;icon:typeof Plane;links:readonly string[];lang:"ar"|"en"}){
@@ -27,10 +27,11 @@ function AccountMenu({account,t}:{account:boolean;t:(ar:string,en:string)=>strin
   {open&&<div className="account-dropdown" role="menu">
    <div className="account-dropdown-security"><ShieldCheck size={22}/><div><strong>{t("معلوماتك مشفرة ومحمية","Your information is encrypted and protected")}</strong><small>{t("بياناتك وجواز سفرك محفوظة مشفرة ولا يستطيع أحد قراءتها، ولا تظهر إلا لك بعد تسجيل دخولك.","Your details and passport are stored encrypted and no one can read them. They are shown only to you after you sign in.")}</small></div></div>
    {account?<>
-    <Link role="menuitem" href="/login" onClick={()=>setOpen(false)}><UserRound size={18}/>{t("حسابي","My account")}</Link>
+    <a role="menuitem" href="/login#overview" onClick={()=>setOpen(false)}><UserRound size={18}/>{t("حسابي","My account")}</a>
     <Link role="menuitem" href="/my-bookings" onClick={()=>setOpen(false)}><BriefcaseBusiness size={18}/>{t("حجوزاتي","My bookings")}</Link>
-    <Link role="menuitem" href="/login#profile" onClick={()=>setOpen(false)}><BookOpen size={18}/>{t("معلوماتي وجواز السفر","My information and passport")}</Link>
-    <Link role="menuitem" href="/login#email-change" onClick={()=>setOpen(false)}><Mail size={18}/>{t("تغيير البريد الإلكتروني","Change email")}</Link>
+    <a role="menuitem" href="/login#profile" onClick={()=>setOpen(false)}><BookOpen size={18}/>{t("المعلومات الشخصية","Personal information")}</a>
+    <a role="menuitem" href="/login#passport" onClick={()=>setOpen(false)}><BookOpen size={18}/>{t("وثائق السفر","Travel documents")}</a>
+    <a role="menuitem" href="/login#email-change" onClick={()=>setOpen(false)}><Mail size={18}/>{t("تغيير البريد الإلكتروني","Change email")}</a>
     <button type="button" role="menuitem" className="account-dropdown-logout" onClick={logout}><LogOut size={18}/>{t("تسجيل الخروج","Sign out")}</button>
    </>:<>
     <Link role="menuitem" href="/login" onClick={()=>setOpen(false)}><LogIn size={18}/>{t("تسجيل الدخول","Sign in")}</Link>
@@ -47,7 +48,7 @@ export function Shell({page,children,sandbox=false}:{page:Page;children:ReactNod
  useEffect(()=>{api("account/status").then(r=>setAccount(r.mode==="account")).catch(()=>{});const reload=(e:StorageEvent)=>{if(e.key==="nt_auth_revision")location.reload()};const restore=(e:PageTransitionEvent)=>{if(e.persisted)location.reload()};window.addEventListener("storage",reload);window.addEventListener("pageshow",restore);return()=>{window.removeEventListener("storage",reload);window.removeEventListener("pageshow",restore)}},[page]);
  useEffect(()=>{if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{})},[]);
  return <><div className="nt-storefront" data-page={page}>{welcome&&<section role="dialog" aria-modal="true" aria-labelledby="jet-intro-title" className="jet-welcome">
- <img src="/nashmi.svg" width="56" height="56" alt="Nashmi Tickets"/>
+ <img src="/nashmi-mark.png" width="56" height="56" alt="Nashmi Tickets"/>
  <h1 id="jet-intro-title">{t("اعثر على رحلتك القادمة","Find your next flight")}</h1>
  <button autoFocus className="primary" onClick={()=>{setWelcome(false);localStorage.setItem("nt_welcome_v2","1")}}>{t("ابدأ","Start")}</button></section>}
  <header className="site-header"><div className="nav-wrap"><Logo/><nav className="nav-links" aria-label={t("التنقل","Navigation")}>{services.map(([key,Icon])=><Link className={page===key?"active":""} href={"/"+key} key={key}><Icon size={18}/>{pageLabel(lang,key)}</Link>)}<Link href="/my-bookings" className={page==="my-bookings"||page==="payment-return"?"active":""}><BriefcaseBusiness size={18}/>{pageLabel(lang,"my-bookings")}</Link></nav><div className="header-controls"><AccountMenu account={account} t={t}/><button className="theme-toggle" type="button" aria-label={theme==="dark"?t("الوضع الفاتح","Light mode"):t("الوضع الغامق","Dark mode")} title={theme==="dark"?t("الوضع الفاتح","Light mode"):t("الوضع الغامق","Dark mode")} onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={20}/>:<Moon size={20}/>}</button><label className="currency-select"><select aria-label={t("العملة","Currency")} value={currency} onChange={e=>setCurrency(e.target.value as Currency)}>{settings.currencies.map(c=><option key={c}>{c}</option>)}</select></label><button className="language" type="button" aria-label={lang==="ar"?"English":"العربية"} title={lang==="ar"?"English":"العربية"} onClick={()=>setLang(lang==="ar"?"en":"ar")}>{lang==="ar"?"EN":"AR"}</button></div></div><InstallApp visible={page==="home"}/></header>

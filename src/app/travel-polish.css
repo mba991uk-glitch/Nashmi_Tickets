@@ -1029,3 +1029,59 @@
 [data-theme="dark"] .nt-storefront .nt-booking-card-controls .nt-booking-hide{color:#fca5a5}
 .nt-storefront .nt-booking-card-details{display:grid;gap:14px;min-width:0}
 .nt-storefront .nt-booking-card-details[hidden]{display:none}
+
+/* Account dashboard: compact overview and focused, independently saved sections. */
+.nt-storefront .account-dashboard{
+ --account-panel:#fff;--account-input:#fff;--account-ink:#141948;--account-muted:#596582;--account-border:#d1d8eb;--account-icon:#926800;--account-good:#187d48;
+ max-width:680px;display:grid;align-content:start;gap:14px;min-width:0;padding-top:24px;
+}
+[data-theme=dark] .nt-storefront .account-dashboard{
+ --account-panel:#1b214c;--account-input:#111637;--account-ink:#f4f6ff;--account-muted:#c6cdea;--account-border:#424e81;--account-icon:#ffca0b;--account-good:#75e0a0;
+}
+.account-dashboard .account-hero{
+ position:relative;isolation:isolate;overflow:hidden;display:grid;gap:20px;padding:24px;border:1px solid #49588d;border-radius:22px;color:#fff;background:#141948;
+}
+.account-dashboard .account-hero::before{
+ content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#14194812 0%,#141948b5 39%,#141948 81%),url('/sky-nashmi.webp') left center/cover no-repeat;
+}
+[dir=ltr] .account-dashboard .account-hero::before{transform:scaleX(-1)}
+.account-hero-content{display:flex;align-items:flex-start;gap:15px;min-width:0}
+.account-avatar{display:grid;place-items:center;flex:0 0 62px;height:62px;border-radius:50%;background:#ffca0b;color:#141948}
+.account-identity{display:grid;gap:5px;min-width:0;flex:1}
+.account-identity h1{font-size:clamp(23px,5vw,32px);line-height:1.35;margin:0;color:#fff}
+.account-identity>strong{font-size:18px;overflow-wrap:anywhere}
+.account-identity>p{color:#e4e9ff;font-size:14px;overflow-wrap:anywhere;text-align:start;unicode-bidi:isolate}
+[dir=rtl] .account-identity>p{text-align:right}
+.account-verified{color:#75e0a0;font-size:13px;font-weight:650;display:flex;align-items:center;gap:6px;line-height:1.45}
+.account-dashboard .account-gold-button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;width:100%;padding:12px 16px;border:1px solid #ffca0b;border-radius:999px;background:#ffca0b;color:#141948;font-size:16px;font-weight:800;text-align:center;line-height:1.5;cursor:pointer}
+.account-dashboard .account-gold-button:disabled{opacity:.6;cursor:wait}
+.account-nav{display:grid;gap:10px}
+.account-dashboard .account-nav-row{display:flex;align-items:center;gap:13px;min-height:74px;padding:14px 16px;background:var(--account-panel);color:var(--account-ink);border:1px solid var(--account-border);border-radius:16px;min-width:0;text-align:start}
+.account-nav-copy{display:grid;gap:4px;flex:1;min-width:0}
+.account-nav-copy strong{font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.account-nav-copy small{color:var(--account-muted);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.account-nav-icon{color:var(--account-icon);flex-shrink:0;display:grid;place-items:center;width:34px}
+.account-chevron{color:var(--account-muted);flex-shrink:0}
+[dir=ltr] .account-chevron,[dir=ltr] .account-back svg{transform:rotate(180deg)}
+.account-dashboard .account-nav-row:hover{border-color:var(--account-icon)}
+.account-privacy,.account-feedback{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;border-radius:14px;background:var(--account-panel);color:var(--account-muted);border:1px solid var(--account-border);font-size:13px;line-height:1.5;text-align:center}
+.account-feedback{color:var(--account-good);justify-content:flex-start;text-align:start}
+.account-privacy svg,.account-feedback svg{flex-shrink:0}
+.account-dashboard .account-signout{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;width:100%;padding:10px 14px;background:transparent;color:var(--account-ink);border:1px solid var(--account-border);border-radius:13px;font-weight:700;cursor:pointer}
+.account-detail-header{display:flex;align-items:center;gap:12px;margin:0 0 10px;color:var(--account-ink)}
+.account-detail-header h1{font-size:clamp(22px,5vw,29px);line-height:1.4;margin:0;color:inherit}
+.account-back{display:grid;place-items:center;flex:0 0 44px;height:44px;background:var(--account-panel);border:1px solid var(--account-border);border-radius:50%}
+.account-dashboard .account-edit-form{display:grid;gap:20px;min-width:0}
+.account-dashboard .account-edit-form .form-field{font-size:14px;color:var(--account-ink);gap:8px}
+.account-dashboard .account-edit-form :is(input,select){min-height:52px;width:100%;background:var(--account-input);color:var(--account-ink);border:1px solid var(--account-border);font-size:16px;border-radius:13px}
+.account-dashboard .account-edit-form select option{background:var(--account-input);color:var(--account-ink)}
+.account-dashboard .account-edit-form :is(input,select):focus{outline:2px solid #d6a400;outline-offset:1px;border-color:#d6a400}
+.account-dashboard :is(a,button):focus-visible{outline:2px solid #d6a400;outline-offset:3px}
+@media(max-width:420px){.account-dashboard .account-hero{padding:18px;gap:16px}.account-avatar{flex-basis:50px;height:50px}.account-avatar svg{width:26px}.account-hero-content{gap:10px}.account-dashboard .account-nav-row{padding:12px;gap:10px}.account-dashboard .account-edit-form{gap:17px}}
+
+/* Gold aircraft signature, shared by every public header/footer and preview gate. */
+.nt-storefront .jet-brand,.nt-storefront .footer-inner section>.jet-brand,.gate .jet-brand{font-style:italic;letter-spacing:-.55px;gap:4px;font-weight:800}
+.nt-storefront .jet-brand span span,.gate .jet-brand span span{color:#ffca0b;font-weight:800}
+.nt-storefront .jet-brand img,.gate .jet-brand img{object-fit:contain;flex-shrink:0}
+.gate .jet-brand span span{color:#9e7000}
+@media(max-width:355px){.nt-storefront .nav-wrap .jet-brand span span{display:inline}.nt-storefront .nav-wrap .jet-brand>span{font-size:11px}}

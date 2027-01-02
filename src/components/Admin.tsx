@@ -39,7 +39,7 @@ type AdminTheme="light"|"dark";
 type UnreadCounts={serviceRequests:number;supportTickets:number};
 const noUnread:UnreadCounts={serviceRequests:0,supportTickets:0};
 type Me={id:string;name:string;role:AdminRole;permissions:AdminPermission[];environment:"sandbox"|"production"};
-function Brand(){return <div className="ad-brand"><img width="42" height="42" src="/nashmi.svg" alt=""/><div><b>Nashmi Tickets</b><small>CONTROL CENTER</small></div></div>}
+function Brand(){return <div className="ad-brand"><img width="42" height="42" src="/nashmi-mark.png" alt=""/><div><b>Nashmi <span>Tickets</span></b><small>CONTROL CENTER</small></div></div>}
 export function Admin(){
  const {lang,t,setLang}=usePreferences();const [me,setMe]=useState<Me|null>(null),[checking,setChecking]=useState(true),[credentialChanged,setCredentialChanged]=useState(false),[username,setUsername]=useState(""),[access,setAccess]=useState(""),[otp,setOtp]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[section,setSection]=useState<Section>("overview"),[drawer,setDrawer]=useState(false),[booking,setBooking]=useState<string|null>(null);
  const installApp=useInstallApp(true);
