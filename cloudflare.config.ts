@@ -16,6 +16,8 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      MAILBOX_SERVICE: bindings.worker({worker: "nashmi-email-inbound"}),
+      MAIL_INBOUND_TOKEN: bindings.secret(),
       ADVENTURES_ENABLED: bindings.text("false"),
       APP_URL: bindings.text("https://nashmitickets.com"),
       ADDITIONAL_APP_ORIGINS: bindings.text("https://nashmi-tickets.m-b-a-991-uk.workers.dev,https://admin.nashmitickets.com"),

@@ -1,0 +1,7 @@
+# Email support tickets
+- Cloudflare Email Routing receives support@, booking@ and info@nashmitickets.com; DNS remains independent from Resend sending.
+- Separate `nashmi-email-inbound` Worker encrypts original messages in EU R2. Its source is in `workers/`; bundle using postal-mime 4.3.1 and keep the existing encryption secret during updates. The API token is never committed.
+- The main Worker uses a private Cloudflare service binding and `MAIL_INBOUND_TOKEN`. Its existing two-minute schedule polls pending mail; confirmation is sent only after the Neon insert. The archive scan recovers incomplete marker writes. The original MIME and file attachments remain encrypted in R2; encrypted message content and attachment metadata are persisted in Neon.
+- Only existing operations and owner roles can view, sync, download or reply. The UI renders plain text, never untrusted HTML. File responses are forced attachments.
+- Thread association requires the same sender and recipient mailbox, plus a ticket reference or matching Message-ID. Outbound messages send through Resend with the original mailbox as sender and reply-to. A stable request ID, durable retry lease and 23-hour cutoff prevent uncertain replays; SENT means accepted by Resend, not recipient delivery confirmation.
+- The long-body preview is bounded; the full raw message is downloadable. Existing test emails from the initial routing verification may appear in the inbox.
